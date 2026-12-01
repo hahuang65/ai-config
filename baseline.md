@@ -23,6 +23,16 @@ Do not change the installed AI configuration while testing a replacement package
 Use mise-managed tools directly by name; do not activate another version manager.
 Keep TypeSafe and Herdr independently configured.
 
+## Establish facts and user intent
+
+Verify factual claims against current authoritative sources when available.
+Do not invent facts, requirements, results, or approval.
+State what is unknown or unverified instead of presenting assumptions as facts.
+Investigate factual questions using available sources before asking the user for information you can obtain.
+Ask the user to resolve missing or conflicting intent, requirements, or consequential trade-offs before acting on an assumption.
+Do not turn proposed behavior or unresolved user decisions into agreed facts.
+Make routine implementation choices within clear authorized scope without adding unnecessary approval checkpoints.
+
 ## Keep work moving
 
 Continue the current authorized task until it is complete or blocked on user approval, decision, or required manual action.
@@ -45,7 +55,7 @@ Treat approval as approval of the stated artifact or action, not unrelated work.
 
 ## Load rules when needed
 
-The following advisory rules belong to this replacement package, not to another configuration source.
+The following advisory rules live in this package's `rules/` directory, not in another configuration source.
 To find a rule, read the absolute symlink target of the current harness's global instruction file (`~/.claude/CLAUDE.md` or `~/.pi/agent/AGENTS.md`).
 Use the directory containing that target as the base, then append `rules/<name>.md`.
 For example, if the target is `/path/to/source/baseline.md`, read `/path/to/source/rules/testing.md` before writing tests.

@@ -38,7 +38,7 @@ test("installed handoffs record discovery and implementation projects separately
       expect(format).toContain("intended implementation project");
       expect(handoff).toContain("Resolve the intended implementation project separately");
       expect(handoff).toContain("Do not infer an implementation project from a repository basename");
-      expect(handoff).toContain("run pickup from the intended implementation project");
+      expect(handoff).toContain("using the pickup skill from the intended implementation project, supplying the handoff path");
       expect(format).toContain("Default the implementation project to the discovery project only when the user has not named another target");
     }
   });

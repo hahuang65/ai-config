@@ -6,7 +6,7 @@ description: Review local HTML with annotations and revision-bound approval, col
 # Review artifact
 
 Review an existing HTML artifact; the calling task owns writing its content.
-Use only the replacement-owned `../../tools/artifact-review/target/release/review-artifact`, resolved from this skill's absolute source path.
+Use only the package-owned `../../tools/artifact-review/target/release/review-artifact`, resolved from this skill's absolute source path.
 This is a source-local helper with no shell PATH alias; do not resolve an unrelated executable by name.
 Read its `--help` and the relevant command help for the implemented interface.
 Do not fall back to the original review runtime or install an external package.

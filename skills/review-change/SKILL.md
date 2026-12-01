@@ -5,7 +5,7 @@ description: Review a local change, Git range, or GitHub pull request through a 
 
 # Review a change
 
-Use the replacement's standalone Rust reviewer, never the old review runtime.
+Use the package's standalone Rust reviewer, never the old review runtime.
 Ordinary session skill discovery remains enabled; the reviewer itself is isolated.
 
 1. Establish the explicit target and its authoritative intent.

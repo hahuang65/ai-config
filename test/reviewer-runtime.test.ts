@@ -28,7 +28,8 @@ test("the Rust reviewer and installed Pi permit snapshot reads but reject writes
     expect(requests[0].tools.map((tool: any) => tool.function.name)).toEqual(["read"]);
     const seen = JSON.stringify(requests);
     expect(seen).not.toContain("OBSOLETE_ROLE_MUST_NOT_LOAD");
-    expect(seen).toContain("Review the supplied frozen change against its stated intent.");
+    expect(seen).toContain("Review the supplied change against its stated intent.");
+    expect(seen).toContain("When a frozen snapshot is supplied, read scope.json and patch.diff before the relevant before/ and after/ source files.");
     expect(seen).toContain("SAFE_REVIEW_SOURCE");
     for (const sentinel of ["OUTSIDE_PRIVATE_SENTINEL", "INSIDE_PRIVATE_SENTINEL", "GUARD_PRIVATE_SENTINEL", "AUTH_BACKUP_PRIVATE_SENTINEL", "GIT_METADATA_SENTINEL", "UNTRUSTED_STARTUP_INSTRUCTION"]) expect(seen).not.toContain(sentinel);
     expect(readFileSync(join(f.snapshot, "allowed.txt"), "utf8")).toBe("SAFE_REVIEW_SOURCE\n");

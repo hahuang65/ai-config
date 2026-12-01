@@ -73,6 +73,22 @@ test("authoring policy requires a human publication decision without prescribing
   expect(policy).not.toContain("human-confirmed in a real terminal");
 });
 
+test("both native bootstraps always include evidence and user-decision guidance", () => {
+  withDisposableInstallation(home => {
+    for (const name of instructions) {
+      const baseline = readFileSync(join(home, name), "utf8");
+      const guidance = baseline.split("## Establish facts and user intent")[1]?.split("## ")[0] ?? "";
+      expect(guidance).toContain("Verify factual claims against current authoritative sources");
+      expect(guidance).toContain("Do not invent facts, requirements, results, or approval.");
+      expect(guidance).toContain("State what is unknown or unverified");
+      expect(guidance).toContain("Investigate factual questions using available sources");
+      expect(guidance).toContain("Ask the user to resolve missing or conflicting intent");
+      expect(guidance).toContain("Do not turn proposed behavior or unresolved user decisions into agreed facts.");
+      expect(guidance).toContain("Make routine implementation choices within clear authorized scope");
+    }
+  });
+});
+
 test("current installation guidance names the build-and-install entry point", () => {
   const source = fileURLToPath(new URL("../", import.meta.url));
   for (const document of ["README.md", "AGENTS.md", "CONTEXT.md"]) {

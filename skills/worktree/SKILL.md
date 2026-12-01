@@ -6,7 +6,7 @@ description: Before a repository task adds, edits, or removes files, verify or e
 # Work in a task worktree
 
 Follow the shared bootstrap's write-before-worktree policy.
-Use only the replacement-owned `../../tools/worktree/target/release/wt`, resolved from this skill's absolute source path.
+Use only the package-owned `../../tools/worktree/target/release/wt`, resolved from this skill's absolute source path.
 The installed `wt` and `worktree` aliases invoke this executable; read its command help before an unfamiliar operation.
 WT manages Git worktrees and harness-specific saved-conversation references.
 Task transitions do not acquire session locks or require an exclusive session owner.

@@ -40,6 +40,29 @@ for (const skill of required) {
   });
 }
 
+test("handoff routes to pickup without prescribing a harness-specific slash command", () => {
+  const handoff = readFileSync(join(directory, "handoff/SKILL.md"), "utf8");
+  expect(handoff).toContain("using the pickup skill from the intended implementation project, supplying the handoff path");
+  expect(handoff).not.toContain("/skill:pickup");
+});
+
+test("owned workflow instructions use current package terminology without changing tool paths", () => {
+  const paths = {
+    worktree: "../../tools/worktree/target/release/wt",
+    worklog: "../../tools/worklog/target/release/wl",
+    "review-artifact": "../../tools/artifact-review/target/release/review-artifact",
+  };
+  for (const [skill, executable] of Object.entries(paths)) {
+    const text = readFileSync(join(directory, skill, "SKILL.md"), "utf8");
+    expect(text).toContain(`Use only the package-owned \`${executable}\``);
+    expect(text).not.toContain("replacement-owned");
+  }
+  const review = readFileSync(join(directory, "review-change/SKILL.md"), "utf8");
+  expect(review).toContain("Use the package's standalone Rust reviewer, never the old review runtime.");
+  const baseline = readFileSync(join(root, "baseline.md"), "utf8");
+  expect(baseline).toContain("The following advisory rules live in this package's `rules/` directory");
+});
+
 test("an empty worklog invocation routes to all incomplete tasks with no per-task commentary", () => {
   const skill = readFileSync(join(directory, "worklog/SKILL.md"), "utf8");
   expect(skill).toContain("## Empty invocation");
@@ -271,7 +294,7 @@ test("copied skills execute validated Rust binaries without any auxiliary bin li
       copyFileSync(join(directory, skill, "SKILL.md"), destination);
       writeFileSync(binary, `#!/bin/sh\nprintf 'validated ${skill}\\n'\n`);
       chmodSync(binary, 0o755);
-      const instruction = readFileSync(destination, "utf8").match(/Use only the replacement-owned `([^`]+)`/);
+      const instruction = readFileSync(destination, "utf8").match(/Use only the package-owned `([^`]+)`/);
       expect(instruction).not.toBeNull();
       const resolved = resolve(dirname(destination), instruction![1]);
       expect(resolved).toBe(binary);

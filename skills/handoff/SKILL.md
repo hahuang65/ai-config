@@ -27,7 +27,7 @@ Read [the shared handoff format](references/format.md) and use its discovery and
    Sanitize command examples and URLs, and omit irrelevant history.
    Review the summary for sensitive content before writing it.
 5. Tell the user its absolute path, purpose, both project roles, and suggested next step.
-   Suggest that they run pickup from the intended implementation project, with that path or `/skill:pickup` there.
+   Suggest using the pickup skill from the intended implementation project, supplying the handoff path.
 
 Do not launch a session, change worktrees, automatically invoke another skill, or continue the handed-off work by implication.
 Do not delete handoffs or clean up source files.

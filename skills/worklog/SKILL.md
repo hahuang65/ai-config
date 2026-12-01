@@ -6,7 +6,7 @@ description: Capture later-work remarks, record task starts, meaningful progress
 # Work log
 
 Worklog is a short-term reminder list and work history, not a long-term backlog or durable job queue.
-Use only the replacement-owned `../../tools/worklog/target/release/wl`, resolved from this skill's absolute source path.
+Use only the package-owned `../../tools/worklog/target/release/wl`, resolved from this skill's absolute source path.
 The default store is `~/.worklog/`, shared across projects and source checkouts.
 `WL_ROOT` explicitly selects another store for tests or a controlled cutover; never change stores merely because a query is empty.
 The shell shortcut is `wl`; agent invocations use `worklog`.

@@ -23,6 +23,25 @@ test("an ordinary change-reviewer agent cannot claim the restricted review workf
   expect(body).toContain("not a verified change review");
 });
 
+test("change reviewer discovery advertises consultation and the required review route", () => {
+  const role = readFileSync(join(agents, "change-reviewer.md"), "utf8");
+  const description = role.match(/^description: (.+)$/m)?.[1] ?? "";
+  expect(description).toContain("Ordinary invocation is consultation, not a verified change review");
+  expect(description).toContain("use the review-change skill");
+  expect(role).toContain("When a frozen snapshot is supplied");
+  expect(role).toContain("Otherwise, use the caller's task scope and source paths for consultation");
+});
+
+test("database consultation requests task scope and sources without requiring snapshot artifacts", () => {
+  const role = readFileSync(join(agents, "database-reviewer.md"), "utf8");
+  const description = role.match(/^description: (.+)$/m)?.[1] ?? "";
+  expect(description).toContain("Supply the task scope and relevant source paths");
+  expect(description).toContain("never executes SQL or migrations");
+  expect(role).toContain("Use scope.json, patch.diff, and relevant snapshot files when supplied; they are not prerequisites for ordinary consultation.");
+  expect(role).toContain("Ask for missing scope or source paths rather than inventing them.");
+  expect(role).toContain("Never connect to a database");
+});
+
 test("retired roles do not remain beside the replacement specialists", () => {
   for (const name of retiredRoles) expect(existsSync(join(agents, `${name}.md`))).toBe(false);
   for (const name of names) expect(existsSync(join(agents, `${name}.md`))).toBe(true);
