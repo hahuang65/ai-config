@@ -126,6 +126,7 @@ pub fn populate(root: &Path) {
         "guard/shell-parser.ts",
         "guard/interpreter-input.ts",
         "guard/shell-values.ts",
+        "guard/shell-directory-tracking.ts",
         "guard/system-command-guards.ts",
         "guard/vendor/tree-sitter.mjs",
         "guard/vendor/web-tree-sitter.wasm",

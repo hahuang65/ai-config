@@ -19,6 +19,7 @@ The installed package provides:
 
 - Shared baseline instructions and guarded tool-call adapters for both harnesses, using tree-sitter-bash for command syntax and documented [dangerous-command boundaries and limits](docs/command-guards.md).
   Always-loaded guidance requires factual grounding, explicit uncertainty, and user resolution of missing intent or consequential trade-offs without unnecessary implementation checkpoints.
+  It also requires native write/edit tools for agent-authored file content, while allowing test/build command output to be redirected to logs.
 - Shared [STE-inspired writing guidance](rules/writing.md) for replies, documents, comments, and commit messages.
   These practical defaults preserve technical meaning without a plugin, automatic enforcement, or a claim of ASD-STE100 compliance.
 - The familiar two-line Claude and Pi status displays and Catppuccin themes, without agentmemory.

@@ -4257,6 +4257,9 @@ function resolveGuardHome(environmentHome, platformHome) {
 
 // guard/review-publication-state-guard.ts
 import { realpathSync } from "node:fs";
+import path3 from "node:path";
+
+// guard/shell-directory-tracking.ts
 import path2 from "node:path";
 
 // guard/shell-values.ts
@@ -4280,10 +4283,103 @@ function staticShellValue(node, variables, tilde = true) {
   return literalWord(node);
 }
 
+// guard/shell-directory-tracking.ts
+function shellDirectoryAccess(command, context, referencesState, protectedDirectory) {
+  let states = [{ cwd: context.cwd, resolutionLost: false, safePrefix: true, assignment: null }];
+  for (const group of named(parseShell(command)).filter((node) => node.type !== "comment")) {
+    let active = states;
+    let failed = [];
+    for (const statement of andChain(group)) {
+      const next = [];
+      for (const state of active) {
+        if (referencesState(statement, state.cwd))
+          return true;
+        const outcome = directoryStep(statement, state, context.home);
+        if (!outcome || outcome.success.cwd && protectedDirectory(outcome.success.cwd))
+          return true;
+        next.push(outcome.success);
+        failed.push(outcome.failure);
+      }
+      active = distinctStates(next);
+      failed = distinctStates(failed);
+    }
+    states = distinctStates([...active, ...failed]);
+  }
+  return false;
+}
+function andChain(node) {
+  if (node.type === "list") {
+    if (node.children.some((child) => child.type === "||"))
+      return [node.text];
+    return named(node).filter((child) => child.type !== "comment").flatMap(andChain);
+  }
+  const body2 = node.type === "redirected_statement" ? field(node, "body") : undefined;
+  if (body2?.type !== "list")
+    return [node.text];
+  const statements = andChain(body2);
+  const suffix = node.text.slice(body2.end - node.start);
+  return statements.map((statement, index) => index === statements.length - 1 ? statement + suffix : statement);
+}
+function distinctStates(states) {
+  const unique = new Map(states.map((state) => [JSON.stringify(state), state]));
+  if (unique.size > 64)
+    throw new ShellSyntaxError("The Bash directory-state analysis exceeds the inspection limits.");
+  return [...unique.values()];
+}
+function directoryStep(statement, state, home) {
+  const directoryChange = invocation(statement)[0] === "cd";
+  const executable = anyInvocation(statement, () => true);
+  const node = stageNode(statement);
+  if (state.resolutionLost && !directoryChange && executable)
+    return null;
+  if (!directoryChange && !commandNode(node) && anyInvocation(statement, ([name2]) => name2 === "cd"))
+    return null;
+  if (directoryChange) {
+    const cwd = changedDirectory(statement, state, home);
+    return {
+      success: { cwd, resolutionLost: cwd === undefined, safePrefix: false, assignment: null },
+      failure: { ...state, safePrefix: false, assignment: null }
+    };
+  }
+  const assignment = state.safePrefix ? safeDirectoryAssignment(node, home) : null;
+  const success = state.safePrefix && statement.trim() === "set -eu" ? { ...state, assignment: null } : assignment ? { ...state, assignment } : executable || node?.type === "variable_assignment" ? { ...state, safePrefix: false, assignment: null } : state;
+  return { success, failure: success };
+}
+function safeDirectoryAssignment(node, home) {
+  if (node?.type !== "variable_assignment")
+    return null;
+  const name2 = field(node, "name")?.text;
+  const valueNode = field(node, "value");
+  if (!name2 || name2 === "HOME" || !valueNode)
+    return null;
+  const value = staticShellValue(valueNode, home ? { HOME: home } : {});
+  return value !== null && path2.isAbsolute(value) ? { name: name2, value } : null;
+}
+function changedDirectory(statement, state, home) {
+  const command = commandNode(stageNode(statement));
+  const args2 = command?.children.filter((child) => child.field === "argument") ?? [];
+  const optionsEnded = !!args2[0] && literalWord(args2[0]) === "--";
+  const operands = optionsEnded ? args2.slice(1) : args2;
+  if (operands.length === 0)
+    return home;
+  if (operands.length !== 1)
+    return;
+  const assignment = state.safePrefix ? state.assignment : null;
+  const variables = { ...home ? { HOME: home } : {}, ...assignment ? { [assignment.name]: assignment.value } : {} };
+  const candidate = staticShellValue(operands[0], variables);
+  if (candidate === null || candidate === "-" || /[$`]/.test(candidate))
+    return;
+  if (!optionsEnded && candidate.startsWith("-"))
+    return;
+  if (!state.cwd && !path2.isAbsolute(candidate))
+    return;
+  return path2.resolve(state.cwd ?? "/", candidate);
+}
+
 // guard/review-publication-state-guard.ts
 var PROTECTED_STATE_DIRECTORIES = [
   ".review-publication",
-  path2.join(".claude", "review-publication-sessions")
+  path3.join(".claude", "review-publication-sessions")
 ];
 var RECURSIVE_FILE_TOOLS = new Set(["find", "glob", "grep", "list", "search"]);
 var RECURSIVE_SHELL_UTILITIES = new Set(["du", "find", "rg", "tar"]);
@@ -4297,7 +4393,6 @@ var PUBLICATION_WORKER_NAMES = [
   "review-publication-worker.mjs"
 ];
 var GLOB_MAGIC = /[*?{\[]/;
-var UNRESOLVED_DIRECTORY = Symbol("unresolved-directory");
 function detectReviewPublicationCredentialAccess(call) {
   const preparedCall = {
     ...call,
@@ -4316,32 +4411,32 @@ function detectReviewPublicationCredentialAccess(call) {
 function protectedRoots(call) {
   if (!call.home)
     return [];
-  return PROTECTED_STATE_DIRECTORIES.map((directory) => path2.resolve(call.home, directory));
+  return PROTECTED_STATE_DIRECTORIES.map((directory) => path3.resolve(call.home, directory));
 }
 function normalizedCandidate(candidate, call, cwd = call.cwd) {
   const optionValue = candidate.includes("=") ? candidate.slice(candidate.indexOf("=") + 1) : candidate;
   const unquoted = optionValue.replace(/^[<>]+/, "").replace(/^(['"])(.*)\1$/, "$2");
   if (!call.home) {
-    if (/^(?:~|\$HOME|\$\{HOME\})(?:\/|$)/.test(unquoted) || !cwd && !path2.isAbsolute(unquoted))
+    if (/^(?:~|\$HOME|\$\{HOME\})(?:\/|$)/.test(unquoted) || !cwd && !path3.isAbsolute(unquoted))
       return null;
-    return path2.resolve(cwd ?? path2.parse(unquoted).root, unquoted);
+    return path3.resolve(cwd ?? path3.parse(unquoted).root, unquoted);
   }
   const expanded = unquoted.replace(/^~(?=\/|$)/, call.home).replace(/^(?:\$HOME|\$\{HOME\})(?=\/|$)/, call.home);
-  return path2.resolve(cwd ?? call.home, expanded);
+  return path3.resolve(cwd ?? call.home, expanded);
 }
 function canonicalizeExistingPath(candidate) {
   let existing = candidate;
   const missingSegments = [];
   while (true) {
     try {
-      return path2.join(realpathSync.native(existing), ...missingSegments.reverse());
+      return path3.join(realpathSync.native(existing), ...missingSegments.reverse());
     } catch (error) {
       if (!["ENOENT", "ENOTDIR"].includes(error.code ?? ""))
         return null;
-      const parent = path2.dirname(existing);
+      const parent = path3.dirname(existing);
       if (parent === existing)
         return null;
-      missingSegments.push(path2.basename(existing));
+      missingSegments.push(path3.basename(existing));
       existing = parent;
     }
   }
@@ -4389,8 +4484,8 @@ function scopesIntersect(first, second) {
   return isPathWithin(first, second) || isPathWithin(second, first);
 }
 function isPathWithin(candidate, root) {
-  const relative = path2.relative(root, candidate);
-  return relative === "" || !relative.startsWith(`..${path2.sep}`) && relative !== ".." && !path2.isAbsolute(relative);
+  const relative = path3.relative(root, candidate);
+  return relative === "" || !relative.startsWith(`..${path3.sep}`) && relative !== ".." && !path3.isAbsolute(relative);
 }
 function recursiveFileToolCanReachProtectedState(call) {
   if (!RECURSIVE_FILE_TOOLS.has(call.tool.toLowerCase()))
@@ -4413,9 +4508,9 @@ function fixedGlobPrefix(pattern, call) {
   if (magicIndex < 0)
     return expanded;
   const fixed = expanded.slice(0, magicIndex);
-  if (fixed.endsWith(path2.sep))
+  if (fixed.endsWith(path3.sep))
     return fixed;
-  const separator = fixed.lastIndexOf(path2.sep);
+  const separator = fixed.lastIndexOf(path3.sep);
   return separator < 0 ? "." : fixed.slice(0, separator + 1);
 }
 function shellReferencesProtectedPublicationState(call) {
@@ -4423,41 +4518,7 @@ function shellReferencesProtectedPublicationState(call) {
     return false;
   if (inlineProgramAccessesProtectedState(call.command))
     return true;
-  let effectiveCwd = call.cwd ?? UNRESOLVED_DIRECTORY;
-  let resolutionLost = false;
-  let safePrefix = true;
-  let assignment = null;
-  for (const statement of splitStatements(call.command)) {
-    const scopedCall = {
-      ...call,
-      cwd: effectiveCwd === UNRESOLVED_DIRECTORY ? undefined : effectiveCwd
-    };
-    if (pipelineReferencesProtectedState(statement, scopedCall))
-      return true;
-    const directoryChange = isDirectoryChange(statement);
-    const executableStatement = anyInvocation(statement, () => true);
-    if (resolutionLost && !directoryChange && executableStatement)
-      return true;
-    const nextAssignment = safePrefix ? safeDirectoryAssignment(statement, scopedCall) : null;
-    if (!directoryChange && !commandNode(stageNode(statement)) && anyInvocation(statement, ([executable]) => executable === "cd"))
-      return true;
-    effectiveCwd = changedDirectory(statement, scopedCall, effectiveCwd, safePrefix ? assignment : null);
-    if (directoryChange) {
-      if (effectiveCwd !== UNRESOLVED_DIRECTORY && isProtectedStatePath(effectiveCwd, scopedCall))
-        return true;
-      resolutionLost = effectiveCwd === UNRESOLVED_DIRECTORY;
-      safePrefix = false;
-      assignment = null;
-    } else if (safePrefix && statement.trim() === "set -eu") {
-      assignment = null;
-    } else if (nextAssignment) {
-      assignment = nextAssignment;
-    } else if (executableStatement) {
-      safePrefix = false;
-      assignment = null;
-    }
-  }
-  return false;
+  return shellDirectoryAccess(call.command, call, (statement, cwd) => pipelineReferencesProtectedState(statement, { ...call, cwd }), (cwd) => isProtectedStatePath(cwd, call));
 }
 function pipelineReferencesProtectedState(statement, call) {
   return anyPipeline(statement, (stages) => stages.some((stage) => {
@@ -4477,7 +4538,7 @@ function invokesProductionWorker(stage) {
   return WORKER_INTERPRETERS.has(executable) && args2.some((arg, index) => isPublicationWorkerToken(arg, literalWord(nodes[index + 1]) === null));
 }
 function isPublicationWorkerToken(token, expanding) {
-  const basename3 = path2.basename(token.replace(/^["']|["']$/g, ""));
+  const basename3 = path3.basename(token.replace(/^["']|["']$/g, ""));
   if (PUBLICATION_WORKER_NAMES.includes(basename3))
     return true;
   if (!expanding || !GLOB_MAGIC.test(basename3))
@@ -4509,37 +4570,6 @@ function pathChangingOperationIntersectsProtectedState([executable, ...args2], c
 function shellWrapperReferencesProtectedState(stage, call) {
   const command = nestedCommand(stage, invocation(stage));
   return !!command && shellReferencesProtectedPublicationState({ ...call, command });
-}
-function isDirectoryChange(statement) {
-  return invocation(statement)[0] === "cd";
-}
-function safeDirectoryAssignment(statement, call) {
-  const node = stageNode(statement);
-  if (node?.type !== "variable_assignment")
-    return null;
-  const name2 = field(node, "name")?.text;
-  const valueNode = field(node, "value");
-  if (!name2 || name2 === "HOME" || !valueNode)
-    return null;
-  const value = staticShellValue(valueNode, call.home ? { HOME: call.home } : {});
-  return value !== null && path2.isAbsolute(value) ? { name: name2, value } : null;
-}
-function changedDirectory(statement, call, current, assignment) {
-  if (!isDirectoryChange(statement))
-    return current;
-  const command = commandNode(stageNode(statement));
-  const args2 = command?.children.filter((child) => child.field === "argument" && wordValue(child) !== "--") ?? [];
-  if (args2.length === 0)
-    return call.home ?? UNRESOLVED_DIRECTORY;
-  if (args2.length !== 1)
-    return UNRESOLVED_DIRECTORY;
-  const variables = { ...call.home ? { HOME: call.home } : {}, ...assignment ? { [assignment.name]: assignment.value } : {} };
-  const candidate = staticShellValue(args2[0], variables);
-  if (candidate === null || candidate === "-" || /[$`]/.test(candidate))
-    return UNRESOLVED_DIRECTORY;
-  if (current === UNRESOLVED_DIRECTORY && !path2.isAbsolute(candidate))
-    return UNRESOLVED_DIRECTORY;
-  return path2.resolve(current === UNRESOLVED_DIRECTORY ? "/" : current, candidate);
 }
 function globScopeIntersectsProtectedState(candidate, call) {
   if (!GLOB_MAGIC.test(candidate))
@@ -4598,8 +4628,8 @@ var CREDENTIAL_PATTERNS = [
   /\.secrets([./]|$)/,
   /(^|[\\/\\"'])credentials(\.|$|[\\/\\"'])/
 ];
-function isCredentialPath(path3) {
-  return CREDENTIAL_PATTERNS.some((pattern) => pattern.test(path3));
+function isCredentialPath(path4) {
+  return CREDENTIAL_PATTERNS.some((pattern) => pattern.test(path4));
 }
 var CREDENTIAL_READERS = new Set([
   "cat",
@@ -4835,8 +4865,8 @@ function detectShellWrite(call) {
     return SHELL_WRITERS.has(executable) && fileOutput(stage);
   }, SHELL_WRITE_REASON);
 }
-function deviceOutput(path3) {
-  return /^\/dev\/(?:null|stderr|stdout|fd)(?:\/|$)/.test(path3);
+function deviceOutput(path4) {
+  return /^\/dev\/(?:null|stderr|stdout|fd)(?:\/|$)/.test(path4);
 }
 function detectSudo(call) {
   return matches(call, ([executable]) => executable === "sudo", "sudo privilege escalation; the user must run it manually.");

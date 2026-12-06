@@ -45,6 +45,112 @@ test("both native guards permit a known safe directory assignment before cd", as
   expect(await piVerdict("Bash", input)).toBeUndefined();
 });
 
+test("both native guards permit redirected project checks with saved exit statuses", async () => {
+  for (const check of [
+    "bin/rubocop",
+    "bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error",
+    "bin/bundler-audit",
+    "RAILS_ENV=test bin/rails zeitwerk:check",
+  ]) {
+    const input = { command: `cd web && ${check} > /tmp/project-check.log 2>&1; result=$?; printf 'Check exit status: %s\\n' "$result"; exit "$result"` };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })).toBeNull();
+    expect(await piVerdict("Bash", input)).toBeUndefined();
+  }
+});
+
+test("both native guards inspect AND-list commands only in successful preceding cd states", async () => {
+  const input = { command: 'cd /tmp && bin/check > .review-publication/output && bin/check < .review-publication/input; printf done' };
+  expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: home },
+    { environmentHome: home, platformHome: home })).toBeNull();
+  expect(await piVerdict("Bash", input, home)).toBeUndefined();
+});
+
+test("both native guards resolve redirected protected-state access after directory changes", async () => {
+  for (const command of [
+    'cd "$HOME" && bin/check > .review-publication/output 2>&1',
+    'cd "$HOME" && bin/check < .review-publication/signing-key',
+    'cd "$HOME" && bin/check > /tmp/check.log && bin/check > .review-publication/output',
+    'cd "$HOME/.claude" && bin/check > review-publication-sessions/output',
+    'cd "$HOME" && bin/check > /tmp/check.log; cat .review-publication/signing-key',
+  ]) {
+    const input = { command };
+    const claude = evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home });
+    expect(claude?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(claude?.hookSpecificOutput.permissionDecisionReason).toContain("Review publication state");
+    expect(await piVerdict("Bash", input)).toMatchObject({ block: true, reason: expect.stringContaining("Review publication state") });
+  }
+});
+
+test("both native guards protect every possible directory after skipped or failed AND-list changes", async () => {
+  for (const command of [
+    'false && cd /tmp > /tmp/check.log; cat .review-publication/signing-key',
+    'false && cd /tmp && bin/check > /tmp/check.log; cat .review-publication/signing-key',
+    'cd /missing-project && bin/check > /tmp/check.log; cat .review-publication/signing-key',
+    'cd /missing-project && bin/check > /tmp/check.log; bin/check > .review-publication/output',
+    'false && cd /tmp > /tmp/check.log; bin/check < .review-publication/signing-key',
+    'cd /missing-project && bin/check > /tmp/check.log; bin/check < .claude/review-publication-sessions/session',
+  ]) {
+    const input = { command };
+    const claude = evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: home },
+      { environmentHome: home, platformHome: home });
+    expect(claude?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(claude?.hookSpecificOutput.permissionDecisionReason).toContain("Review publication state");
+    expect(await piVerdict("Bash", input, home)).toMatchObject({ block: true, reason: expect.stringContaining("Review publication state") });
+  }
+});
+
+test("both native guards retain intermediate directories when a later AND-list cd fails", async () => {
+  const input = { command: 'cd "$HOME" && cd /tmp && bin/check > /tmp/check.log; cat .review-publication/signing-key' };
+  expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+    { environmentHome: home, platformHome: home })?.hookSpecificOutput.permissionDecision).toBe("deny");
+  expect((await piVerdict("Bash", input) as { block?: boolean })?.block).toBe(true);
+});
+
+test("both native guards refuse protected reads after unmodeled cd options", async () => {
+  for (const option of ["-L", "-P", '"-L"', "-LP", "-e"]) {
+    const input = { command: `cd ${option} && head .review-publication/signing-key > /tmp/check.log` };
+    const claude = evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home });
+    expect(claude?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(claude?.hookSpecificOutput.permissionDecisionReason).toContain("Review publication state");
+    expect(await piVerdict("Bash", input)).toMatchObject({ block: true, reason: expect.stringContaining("Review publication state") });
+  }
+});
+
+test("both native guards preserve literal dash-prefixed directories after cd option termination", async () => {
+  for (const directory of ["-L", "-P", "--"]) {
+    const input = { command: `cd -- ${directory} && head .review-publication/signing-key > /tmp/check.log` };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })).toBeNull();
+    expect(await piVerdict("Bash", input)).toBeUndefined();
+  }
+});
+
+test("both native guards resolve option-terminated cd without a directory to HOME", async () => {
+  const input = { command: 'cd -- && head .review-publication/signing-key > /tmp/check.log' };
+  expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+    { environmentHome: home, platformHome: home })?.hookSpecificOutput.permissionDecision).toBe("deny");
+  expect((await piVerdict("Bash", input) as { block?: boolean })?.block).toBe(true);
+});
+
+test("both native guards keep uncertain redirected directory changes fail-closed", async () => {
+  for (const command of [
+    'cd "$destination" && bin/check > /tmp/check.log 2>&1',
+    'cd "$(printf /tmp/project)" && bin/check > /tmp/check.log',
+    'cd - && bin/check > /tmp/check.log',
+    'cd /tmp/project || bin/check > /tmp/check.log',
+    'true || cd /tmp/project && bin/check > /tmp/check.log',
+    '(cd web && bin/check) > /tmp/check.log',
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect((await piVerdict("Bash", input) as { block?: boolean })?.block).toBe(true);
+  }
+});
+
 test("both native guards keep variable-based cd fail-closed when its destination is uncertain", async () => {
   const commands = [
     'repo="$HOME/.review-publication"\ncd "$repo"\ngit status --short',
@@ -67,10 +173,15 @@ test("both native guards refuse a static directory alias to protected state", as
   try {
     mkdirSync(join(disposableHome, ".review-publication"));
     symlinkSync(join(disposableHome, ".review-publication"), join(disposableHome, "alias"));
-    const input = { command: `repo="${disposableHome}/alias"\ncd "$repo"\ngit status --short` };
-    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: "/tmp/project" },
-      { environmentHome: disposableHome, platformHome: disposableHome })?.hookSpecificOutput.permissionDecision).toBe("deny");
-    expect((await piVerdict("Bash", input, "/tmp/project", disposableHome) as { block?: boolean })?.block).toBe(true);
+    for (const command of [
+      `repo="${disposableHome}/alias"\ncd "$repo"\ngit status --short`,
+      `cd "${disposableHome}/alias" && bin/check > /tmp/check.log 2>&1`,
+    ]) {
+      const input = { command };
+      expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: "/tmp/project" },
+        { environmentHome: disposableHome, platformHome: disposableHome })?.hookSpecificOutput.permissionDecision).toBe("deny");
+      expect((await piVerdict("Bash", input, "/tmp/project", disposableHome) as { block?: boolean })?.block).toBe(true);
+    }
   } finally { rmSync(disposableHome, { recursive: true, force: true }); }
 });
 

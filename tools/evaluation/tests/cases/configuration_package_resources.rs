@@ -186,6 +186,7 @@ fn prepared_package_requires_its_bootstrap_rule_files_even_when_not_linked() {
         "guard/recursive-delete-guard.ts",
         "guard/remote-execution-guard.ts",
         "guard/shell-parser.ts",
+        "guard/shell-directory-tracking.ts",
         "guard/vendor/tree-sitter.mjs",
         "guard/vendor/tree-sitter-bash.wasm",
     ] {

@@ -114,6 +114,25 @@ test("both installed bootstraps keep authorized work moving across checkpoints w
   });
 });
 
+test("both installed bootstraps always require native file tools while permitting test and build logs", () => {
+  withInstalledInstructions((home, source) => {
+    for (const bootstrap of [".claude/CLAUDE.md", ".pi/agent/AGENTS.md"]) {
+      const entry = realpathSync(join(home, bootstrap));
+      expect(entry).toBe(realpathSync(join(source, "baseline.md")));
+      const instructions = readFileSync(entry, "utf8");
+      const guidance = instructions.match(/## Use native file tools\n([\s\S]*?)(?=\n## |$)/)?.[1] ?? "";
+      for (const requirement of [
+        "always use the harness's built-in write and edit tools",
+        "agent-authored file content",
+        "`cat` heredocs", "`echo`", "`printf`", "`tee`", "shell redirection", "inline scripts",
+        "If a native file tool is unavailable, report the limitation",
+        "Redirecting test or build command output to log files is allowed",
+        "Do not use that exception to author or patch file content",
+      ]) expect(guidance).toContain(requirement);
+    }
+  });
+});
+
 test("both installed bootstraps load one STE-inspired rule for every prose surface", () => {
   withInstalledInstructions((home, source) => {
     for (const bootstrap of [".claude/CLAUDE.md", ".pi/agent/AGENTS.md"]) {

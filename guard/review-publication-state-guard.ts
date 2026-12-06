@@ -1,10 +1,10 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-import { anyPipeline, splitStatements, tokenize, stageNode, commandNode, wordValue, redirects, literalWord } from "./bash-command";
-import { anyInvocation, invocation, invocationNodes, nestedCommand, SHELLS } from "./command-invocations";
-import { field, fields, ShellSyntaxError } from "./shell-parser";
-import { staticShellValue } from "./shell-values";
+import { anyPipeline, tokenize, wordValue, redirects, literalWord } from "./bash-command";
+import { invocation, invocationNodes, nestedCommand, SHELLS } from "./command-invocations";
+import { fields, ShellSyntaxError } from "./shell-parser";
+import { shellDirectoryAccess } from "./shell-directory-tracking";
 import { inlineProgramAccessesProtectedState } from "./inline-program-state-guard";
 
 interface PublicationStateCall {
@@ -33,7 +33,6 @@ const PUBLICATION_WORKER_NAMES = [
   "review-publication-worker.mjs",
 ];
 const GLOB_MAGIC = /[*?{\[]/;
-const UNRESOLVED_DIRECTORY = Symbol("unresolved-directory");
 
 export function detectReviewPublicationCredentialAccess(call: PublicationStateCall): string | null {
   const preparedCall = {
@@ -160,39 +159,9 @@ function fixedGlobPrefix(pattern: string, call: PublicationStateCall): string {
 function shellReferencesProtectedPublicationState(call: PublicationStateCall): boolean {
   if (!call.command) return false;
   if (inlineProgramAccessesProtectedState(call.command)) return true;
-  let effectiveCwd: string | typeof UNRESOLVED_DIRECTORY = call.cwd ?? UNRESOLVED_DIRECTORY;
-  let resolutionLost = false;
-  let safePrefix = true;
-  let assignment: { name: string; value: string } | null = null;
-  for (const statement of splitStatements(call.command)) {
-    const scopedCall = {
-      ...call,
-      cwd: effectiveCwd === UNRESOLVED_DIRECTORY ? undefined : effectiveCwd,
-    };
-    if (pipelineReferencesProtectedState(statement, scopedCall)) return true;
-    const directoryChange = isDirectoryChange(statement);
-    const executableStatement = anyInvocation(statement, () => true);
-    if (resolutionLost && !directoryChange && executableStatement) return true;
-    const nextAssignment = safePrefix ? safeDirectoryAssignment(statement, scopedCall) : null;
-    if (!directoryChange && !commandNode(stageNode(statement))
-      && anyInvocation(statement, ([executable]) => executable === "cd")) return true;
-    effectiveCwd = changedDirectory(statement, scopedCall, effectiveCwd, safePrefix ? assignment : null);
-    if (directoryChange) {
-      if (effectiveCwd !== UNRESOLVED_DIRECTORY && isProtectedStatePath(effectiveCwd, scopedCall)) return true;
-      resolutionLost = effectiveCwd === UNRESOLVED_DIRECTORY;
-      safePrefix = false;
-      assignment = null;
-    } else if (safePrefix && statement.trim() === "set -eu") {
-      assignment = null;
-    } else if (nextAssignment) {
-      // Only standalone static assignments before the first directory change can be trusted.
-      assignment = nextAssignment;
-    } else if (executableStatement) {
-      safePrefix = false;
-      assignment = null;
-    }
-  }
-  return false;
+  return shellDirectoryAccess(call.command, call,
+    (statement, cwd) => pipelineReferencesProtectedState(statement, { ...call, cwd }),
+    (cwd) => isProtectedStatePath(cwd, call));
 }
 
 function pipelineReferencesProtectedState(statement: string, call: PublicationStateCall): boolean {
@@ -254,38 +223,6 @@ function pathChangingOperationIntersectsProtectedState([executable, ...args]: st
 function shellWrapperReferencesProtectedState(stage: string, call: PublicationStateCall): boolean {
   const command = nestedCommand(stage, invocation(stage));
   return !!command && shellReferencesProtectedPublicationState({ ...call, command });
-}
-
-function isDirectoryChange(statement: string): boolean {
-  return invocation(statement)[0] === "cd";
-}
-
-function safeDirectoryAssignment(statement: string, call: PublicationStateCall): { name: string; value: string } | null {
-  const node = stageNode(statement);
-  if (node?.type !== "variable_assignment") return null;
-  const name = field(node, "name")?.text;
-  const valueNode = field(node, "value");
-  if (!name || name === "HOME" || !valueNode) return null;
-  const value = staticShellValue(valueNode, call.home ? { HOME: call.home } : {});
-  return value !== null && path.isAbsolute(value) ? { name, value } : null;
-}
-
-function changedDirectory(
-  statement: string,
-  call: PublicationStateCall,
-  current: string | typeof UNRESOLVED_DIRECTORY,
-  assignment: { name: string; value: string } | null,
-): string | typeof UNRESOLVED_DIRECTORY {
-  if (!isDirectoryChange(statement)) return current;
-  const command = commandNode(stageNode(statement));
-  const args = command?.children.filter((child) => child.field === "argument" && wordValue(child) !== "--") ?? [];
-  if (args.length === 0) return call.home ?? UNRESOLVED_DIRECTORY;
-  if (args.length !== 1) return UNRESOLVED_DIRECTORY;
-  const variables = { ...(call.home ? { HOME: call.home } : {}), ...(assignment ? { [assignment.name]: assignment.value } : {}) };
-  const candidate = staticShellValue(args[0], variables);
-  if (candidate === null || candidate === "-" || /[$`]/.test(candidate)) return UNRESOLVED_DIRECTORY;
-  if (current === UNRESOLVED_DIRECTORY && !path.isAbsolute(candidate)) return UNRESOLVED_DIRECTORY;
-  return path.resolve(current === UNRESOLVED_DIRECTORY ? "/" : current, candidate);
 }
 
 function globScopeIntersectsProtectedState(candidate: string, call: PublicationStateCall): boolean {

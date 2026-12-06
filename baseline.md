@@ -23,6 +23,14 @@ Do not change the installed AI configuration while testing a replacement package
 Use mise-managed tools directly by name; do not activate another version manager.
 Keep TypeSafe and Herdr independently configured.
 
+## Use native file tools
+
+For agent-authored file content, always use the harness's built-in write and edit tools.
+Do not use `cat` heredocs, `echo`, `printf`, `tee`, shell redirection, or inline scripts as substitutes.
+If a native file tool is unavailable, report the limitation instead of falling back to shell writing.
+Redirecting test or build command output to log files is allowed.
+Do not use that exception to author or patch file content.
+
 ## Establish facts and user intent
 
 Verify factual claims against current authoritative sources when available.

@@ -93,8 +93,9 @@ const scenarios = [
   {
     name: "an unresolved working directory remains fail-closed for pipelines and compound commands",
     deny: ['cd "$destination"; cat signing-key | wc -c', 'cd "$destination"; { cat signing-key; }',
-      'cd "$destination"; if true; then cat signing-key; fi'],
-    allow: ['cd /tmp/project; printf ready | wc -c', 'cd "$destination"; cd /tmp/project; printf ready | wc -c'],
+      'cd "$destination"; if true; then cat signing-key; fi',
+      'cd "$destination"; cd /tmp/project; printf ready | wc -c'],
+    allow: ['cd /tmp/project; printf ready | wc -c', 'cd "$destination"; cd /tmp/project && printf ready | wc -c'],
   },
   {
     name: "value-taking interpreter options retain protected stdin program inspection",

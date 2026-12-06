@@ -65,10 +65,16 @@ After restoring missing assets, reload the harness.
 Each input is limited to 64 KiB, a 100 ms parser progress budget, 16,384 copied nodes, 2 MiB of copied node text, and tree depth 128.
 A decision reuses at most 64 parsed inputs and supports sixteen levels of nested-program traversal; nothing is cached across decisions.
 Worker pathname patterns have separate size, depth, and expansion-count limits.
+Publication-state directory tracking retains at most 64 distinct analysis states and refuses commands that exceed that bound.
 These are inspection limits, not a whole-tool execution deadline.
 
 The guard does not resolve arbitrary aliases, variables, encoded programs, external script contents, every utility option, or arbitrary launcher wrappers.
 Publication-state directory tracking accepts only syntax-proven literals and explicitly known variable values; uncertain directory changes remain refused.
+Within `&&` chains, later commands use successful directory-change states, with redirects attached to their final command.
+Subsequent unconditional commands are checked against every possible directory, including skipped and failed directory changes.
+Other control flow containing directory changes remains refused.
+The directory resolver preserves `cd --` option termination and leaves other option-bearing `cd` forms unresolved.
+Subsequent commands in those unresolved states remain refused.
 Parsing Bash correctly does not make the guard a Bash evaluator or prove an unknown command's behavior.
 
 Remote-execution evidence is limited to one tool call.

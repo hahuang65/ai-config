@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { installFixture } from "./fixtures/install-script";
 
 for (const file of ["command-invocations.ts", "dangerous-command-guard.ts", "recursive-delete-guard.ts", "remote-execution-guard.ts",
-  "shell-parser.ts", "shell-values.ts", "system-command-guards.ts", "interpreter-input.ts", "vendor/tree-sitter.mjs",
+  "shell-parser.ts", "shell-values.ts", "shell-directory-tracking.ts", "system-command-guards.ts", "interpreter-input.ts", "vendor/tree-sitter.mjs",
   "vendor/web-tree-sitter.wasm", "vendor/tree-sitter-bash.wasm"]) {
   test(`shell installer requires guard/${file} before linking either adapter`, () => {
     const setup = installFixture();
@@ -15,6 +15,29 @@ for (const file of ["command-invocations.ts", "dangerous-command-guard.ts", "rec
       expect(result.status, file).not.toBe(0);
       expect(existsSync(join(setup.home, ".claude/CLAUDE.md"))).toBe(false);
       expect(existsSync(join(setup.home, ".pi/agent/AGENTS.md"))).toBe(false);
+    } finally { setup.clean(); }
+  }, 30_000);
+}
+
+for (const kind of ["symlink", "hard link", "directory", "FIFO"]) {
+  test(`shell installer refuses a ${kind} directory-tracking dependency before linking adapters`, () => {
+    const setup = installFixture();
+    try {
+      const dependency = join(setup.source, "guard/shell-directory-tracking.ts");
+      const outside = join(setup.temporary, "outside.ts");
+      const original = readFileSync(dependency);
+      writeFileSync(outside, original);
+      rmSync(dependency);
+      if (kind === "symlink") symlinkSync(outside, dependency);
+      else if (kind === "hard link") linkSync(outside, dependency);
+      else if (kind === "directory") mkdirSync(dependency);
+      else expect(spawnSync("mkfifo", [dependency]).status).toBe(0);
+      const result = setup.run();
+      expect(result.status).not.toBe(0);
+      expect(readFileSync(outside)).toEqual(original);
+      expect(existsSync(join(setup.home, ".claude/CLAUDE.md"))).toBe(false);
+      expect(existsSync(join(setup.home, ".pi/agent/AGENTS.md"))).toBe(false);
+      expect(existsSync(join(setup.home, ".local/state/ai-config/installation.json"))).toBe(false);
     } finally { setup.clean(); }
   }, 30_000);
 }
