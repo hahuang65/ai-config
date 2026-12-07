@@ -49,6 +49,29 @@ Literal shell `-c` bodies, `eval` arguments, and shell programs supplied through
 Bash's effective `-n`/`+n` mode distinguishes syntax checking from execution; literal noexec bodies still undergo syntax validation, and substitutions executed by the outer shell remain inspected.
 Descriptor duplication is evaluated in order so identity redirects preserve input and only the effective stdout destination receives download evidence.
 Single-quoted examples and escaped substitution text are not executable substitutions.
+Publication-state glob checks use unquoted pathname-expansion syntax, not wildcard-looking text inside quoted regexes or escaped literals.
+Assignments retain conservative pattern inspection because later unquoted uses can expand stored values.
+This includes quoted assignment values and `env NAME=value` operands recognized through command wrappers.
+Ordinary assignment values are reconstructed once; `env` operands use the same stored-value inspection.
+Unquoted parameter expansions and command substitutions receive conservative inspection of visible pattern-producing alternatives without executing them.
+Inspection keeps surrounding path fragments together, including assignments built from adjacent quoted fragments.
+The grammar can split backtick concatenations into adjacent argument nodes; pathname inspection joins only syntax-proven adjacent arguments.
+Each reconstructed word permits at most 64 alternatives of at most 64 KiB each; exceeding either bound fails closed.
+Literal protected-path checks apply to reconstructed alternatives even when they contain no wildcard.
+Double quotes suppress immediate pathname expansion, not literal protected-path checks.
+Recognized `printf` output keeps literal text, `%s` arguments, `%%`, and trailing newline removal together without executing code.
+Formatting requires syntax-proven operand counts; unquoted expansions that can remove or split arguments fail closed.
+Quoted list expansions such as `"$@"` and `"${array[@]}"` also fail closed when their operand counts are uncertain.
+Other formats and options retain conservative operand inspection rather than guessed formatting.
+Formatted output that may undergo unquoted field splitting fails closed rather than discarding reconstructed paths.
+Double-quoted formatted output and ordinary assignment values do not undergo immediate field splitting.
+Stored-value inspection separately checks complete values and bounded whitespace-delimited fields that a later unquoted use could expose.
+Substitutions containing multiple producers, control flow, groups, or producer redirections fail closed because their captured output is not reconstructed.
+Nested substitution output stays within its enclosing producer's path context.
+No-output substitutions and parameter operators that can contribute nothing retain an empty-string alternative so inspection still checks surrounding path fragments.
+This includes omitted `:-` and `:=` default operands.
+Empty substitutions that the pinned grammar cannot parse remain refused through the parser policy.
+Literal protected paths remain refused, including quoted paths and redirects.
 Utility flags, path patterns, secret literals, and embedded non-shell program content retain bounded policy-specific matching; tree-sitter-bash does not interpret those languages or utility interfaces.
 
 The parser uses pinned `web-tree-sitter` 0.27.1 and `tree-sitter-bash` 0.25.1 WASM artifacts, shipped locally with their licenses.

@@ -8,7 +8,7 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const WRAPPERS = new Set(["command", "env", "exec", "nohup", "nice", "timeout"]);
 
 /** Wrapper options are utility semantics; Bash words and redirections come from the syntax tree. */
-export function invocationNodes(stage: string): ShellNode[] {
+export function invocationNodes(stage: string, onEnvAssignment?: (node: ShellNode) => void): ShellNode[] {
   let nodes = stageWords(stage);
   while (nodes[0]?.type === "variable_assignment") nodes = nodes.slice(1);
   while (nodes.length) {
@@ -25,7 +25,12 @@ export function invocationNodes(stage: string): ShellNode[] {
       if (executable === "timeout" && ["-k", "-s", "--kill-after", "--signal"].includes(option)) nodes.shift();
     }
     if (executable === "timeout") nodes.shift();
-    if (executable === "env") while (nodes.length && ASSIGNMENT.test(wordValue(nodes[0]))) nodes.shift();
+    if (executable === "env") {
+      while (nodes.length && ASSIGNMENT.test(wordValue(nodes[0]))) {
+        const assignment = nodes.shift()!;
+        onEnvAssignment?.(assignment);
+      }
+    }
   }
   return [];
 }

@@ -20,6 +20,117 @@ test("the shared Pi guard bundle blocks destructive commands but allows ordinary
   expect(await verdict("bash", { command: "git status --short" })).toBeUndefined();
 });
 
+test("the installed Pi guard bundle distinguishes quoted regexes from protected path globs", async () => {
+  expect(await verdict("bash", { command: "readlink -f README.md; rg -n '/reload|reload.*instruction|reload.*extension' /tmp/project/README.md | head -22" }))
+    .toBeUndefined();
+  expect(await verdict("bash", { command: 'head "$HOME"/.review-publication*/signing-key' }))
+    .toMatchObject({ block: true });
+  expect(await verdict("bash", { command: 'rg "/reload.*" "$HOME/.review-publication"' }))
+    .toMatchObject({ block: true });
+});
+
+test("the installed Pi guard bundle conservatively protects assigned pathname patterns", async () => {
+  for (const command of [
+    'key=$HOME/.review-publicatio?/signing-key; head $key',
+    'key="$HOME/.review-publicatio?/signing-key"; head $key',
+    'key=$(printf "%s" "$HOME/.review-publicatio?/signing-key"); head $key',
+  ]) expect(await verdict("bash", { command })).toMatchObject({ block: true });
+  expect(await verdict("bash", { command: "key='/tmp/project/*.md'; head $key" })).toBeUndefined();
+});
+
+test("the installed Pi guard bundle protects substitution and env assignment patterns", async () => {
+  for (const command of [
+    'head $(printf "%s" "$HOME/.review-publicatio?/signing-key")',
+    'head `printf "%s" "$HOME/.review-publicatio?/signing-key"`',
+    'env "key=$HOME/.review-publicatio?/signing-key" sh -c \'head $key\'',
+    'command env -u OTHER -- "key=$HOME/.review-publicatio?/signing-key" sh -c \'head $key\'',
+  ]) expect(await verdict("bash", { command })).toMatchObject({ block: true });
+  for (const command of [
+    'head "$(printf "%s" "$HOME/.review-publicatio?/signing-key")"',
+    "head $(printf '%s' '/tmp/project/*.md')",
+    "env 'key=/tmp/project/*.md' sh -c 'head $key'",
+  ]) expect(await verdict("bash", { command })).toBeUndefined();
+});
+
+test("the installed Pi guard bundle preserves complete paths through expansions", async () => {
+  for (const command of [
+    'head "$HOME"/${guard_pattern:-.review-publicatio?}/signing-key',
+    'head "$HOME"/$(printf "%s" ".review-publicatio?")/signing-key',
+    'head "$HOME"/`printf "%s" ".review-publicatio?"`/signing-key',
+    'env key="$HOME"/$(printf "%s" ".review-publicatio?")/signing-key sh -c \'head $key\'',
+  ]) expect(await verdict("bash", { command }, "/tmp/project")).toMatchObject({ block: true });
+  for (const command of [
+    'head "$HOME/${guard_pattern:-.review-publicatio?}/signing-key"',
+    'head "$HOME/$(printf "%s" ".review-publicatio?")/signing-key"',
+    'head /tmp/project/$(printf "%s" "*.md")',
+    'head ${guard_pattern:-/tmp/project/*.md}',
+    'env "key=/tmp/project/"\'*.md\' sh -c \'head $key\'',
+    'key="/tmp/project/"\'*.md\'; head $key',
+  ]) expect(await verdict("bash", { command }, homedir())).toBeUndefined();
+});
+
+test("the installed Pi guard bundle checks literal defaults and real printf output", async () => {
+  for (const command of [
+    'head "$HOME"/${guard_pattern:-.review-publication}/signing-key',
+    'head "$HOME/${guard_pattern:-.review-publication}/signing-key"',
+    'head $(printf "%s\\n" "/tmp/project/" "$HOME/.review-publicatio?/signing-key")',
+  ]) expect(await verdict("bash", { command }, homedir())).toMatchObject({ block: true });
+  for (const command of [
+    'head $(printf "%s" "/tmp/project/")*.md',
+    'head $(printf -- "%s" "/tmp/project/")*.md',
+    'head $(printf "%s%s" "/tmp/" "project/")*.md',
+    'head $(printf "%s\\n" "/tmp/project/")*.md',
+    'head `printf "%s" "/tmp/project/"`*.md',
+  ]) expect(await verdict("bash", { command }, homedir())).toBeUndefined();
+});
+
+test("the installed Pi guard bundle preserves paths around no-output substitutions", async () => {
+  for (const command of [
+    'head "$HOME"/$(unused=x).review-publicatio?/signing-key',
+    'bin/check > "$HOME"/$(unused=x).review-publicatio?/state',
+    'head "$HOME"/$(unused=x).review-publication/signing-key',
+    'head "$HOME"/$().review-publicatio?/signing-key',
+  ]) expect(await verdict("bash", { command })).toMatchObject({ block: true });
+  expect(await verdict("bash", { command: 'head /tmp/project/$(unused=x)*.md' }, homedir())).toBeUndefined();
+});
+
+test("the installed Pi guard bundle protects uncertain reconstructed substitution paths", async () => {
+  for (const command of [
+    'head "$HOME"/${guard_pattern:+safe}.review-publication/signing-key',
+    'bin/check > "$HOME"/${guard_pattern:+safe}.review-publication/state',
+    'head "$HOME"/$(printf /tmp/project/ >/dev/null).review-publication/signing-key',
+    'head "$HOME"/$(printf %s .review-publicatio; printf %s n)/signing-key',
+    'head $(printf \'%s%s\\n\' "$HOME/" .review-publication/signing-key /tmp/ README.md)',
+  ]) expect(await verdict("bash", { command })).toMatchObject({ block: true });
+  expect(await verdict("bash", { command: 'head "$(printf \'%s%s\\n\' /tmp/ first /tmp/ second)"' }, homedir()))
+    .toBeUndefined();
+});
+
+test("the installed Pi guard bundle checks empty defaults and printf argument counts", async () => {
+  for (const command of [
+    'head "$HOME"/${guard_pattern:-}.review-publication/signing-key',
+    'bin/check > "$HOME"/${guard_pattern:=}.review-publication/state',
+    `head "$(printf '${homedir()}/%s' $(unused=x) .review-publication/signing-key)"`,
+    `head "$(printf '${homedir()}/%s' \`printf '%s' '.review-'\`publication/signing-key)"`,
+  ]) expect(await verdict("bash", { command })).toMatchObject({ block: true });
+  expect(await verdict("bash", { command: 'head "$(printf \'/tmp/project/%s\' "$(unused=x)" safe.md)"' }, homedir()))
+    .toBeUndefined();
+});
+
+test("the installed Pi guard bundle distinguishes quoted list operands from assignment output", async () => {
+  for (const operand of ['"$@"', '"${values[@]}"', '"${guard_pattern:-$@}"']) {
+    const command = `set --; values=(); head "$(printf '${homedir()}/%s' ${operand} .review-publication/signing-key)"`;
+    expect(await verdict("bash", { command })).toMatchObject({ block: true });
+  }
+  for (const command of [
+    'key="$(printf \'%s%s\\n\' /tmp/ first /tmp/ second)"; head "$key"',
+    'env "key=$(printf %s \'/tmp/project/first file.md\')" sh -c \'head "$key"\'',
+  ]) expect(await verdict("bash", { command }, homedir())).toBeUndefined();
+  expect(await verdict("bash", {
+    command: 'key="$(printf \'%s%s\\n\' /tmp/ first "$HOME/" .review-publication/signing-key)"; head $key',
+  })).toMatchObject({ block: true });
+});
+
 test("the installed Pi guard bundle permits redirected project checks and protects their destinations", async () => {
   expect(await verdict("bash", { command: 'cd web && bin/rubocop > /tmp/project-check.log 2>&1; result=$?; printf "%s\\n" "$result"; exit "$result"' }))
     .toBeUndefined();

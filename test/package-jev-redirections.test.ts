@@ -160,13 +160,21 @@ test("file compilation cannot bypass scope checks by looking like inspection", (
 test.each(["> source.ts", "exec 3>source.ts", "true >> source.ts", "true 2> source.ts", "true >& source.ts", "true &> source.ts",
   "true &>> source.ts", "true >| source.ts", "true >source.ts >/dev/null", "true 1>2",
   "git status >source.ts", "(true) >source.ts", "{ true; } >source.ts", 'true > "$(printf source.ts)"',
-  'true "$(true > source.ts)"', "true <(true > source.ts)"])("file redirect %s cannot take the read-only exemption", command => withFixture(async f => {
+  "true <(true > source.ts)"])("file redirect %s cannot take the read-only exemption", command => withFixture(async f => {
   for (const adapter of f.adapters) {
     f.calls.length = 0;
     expect(await adapter.check(command), adapter.name).toMatch(/scope|clarif/i);
     expect(f.calls, adapter.name).toHaveLength(1);
   }
 }));
+
+test("redirected substitution is deterministically refused before advisory classification", () => withFixture(async f => {
+  for (const adapter of f.adapters) {
+    f.calls.length = 0;
+    expect(await adapter.check('true "$(true > source.ts)"'), adapter.name).toMatch(/refused.*redirected substitution/i);
+    expect(f.calls, adapter.name).toHaveLength(0);
+  }
+}, 0.01));
 
 test.each(["git status 2>&1", "true 1>&2", "true 2>&-", "true >/dev/null", "true < source.ts",
   "printf '%s' 'true > source.ts'", "true <<'TEXT'\ntrue > source.ts\nTEXT", 'true "$(printf \'%s\' \'>\')" source.ts'])

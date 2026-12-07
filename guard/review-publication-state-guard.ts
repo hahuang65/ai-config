@@ -1,11 +1,12 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-import { anyPipeline, tokenize, wordValue, redirects, literalWord } from "./bash-command";
+import { anyPipeline, stageWords, wordValue, redirects, literalWord } from "./bash-command";
 import { invocation, invocationNodes, nestedCommand, SHELLS } from "./command-invocations";
-import { fields, ShellSyntaxError } from "./shell-parser";
+import { fields, ShellSyntaxError, type ShellNode } from "./shell-parser";
 import { shellDirectoryAccess } from "./shell-directory-tracking";
 import { inlineProgramAccessesProtectedState } from "./inline-program-state-guard";
+import { assignedPathnameValues, pathnameValues, pathnameWords } from "./pathname-patterns";
 
 interface PublicationStateCall {
   tool: string;
@@ -166,15 +167,26 @@ function shellReferencesProtectedPublicationState(call: PublicationStateCall): b
 
 function pipelineReferencesProtectedState(statement: string, call: PublicationStateCall): boolean {
   return anyPipeline(statement, (stages) => stages.some((stage) => {
-    const tokens = [...tokenize(stage), ...redirects(stage).flatMap((redirect) => fields(redirect, "destination").map(wordValue))];
+    const nodes = [...pathnameWords(stageWords(stage)), ...redirects(stage).flatMap((redirect) => fields(redirect, "destination"))];
     const words = invocation(stage);
-    const referencesState = tokens.some((token) => isProtectedStatePath(token, call) || globScopeIntersectsProtectedState(token, call));
+    const envAssignments: ShellNode[] = [];
+    invocationNodes(stage, (node) => envAssignments.push(node));
+    const referencesState = nodes.some((node) => isProtectedStatePath(wordValue(node), call)
+      || pathnameValues(node).some(({ value, pattern }) => isProtectedStatePath(value, call)
+        || pattern && globScopeIntersectsProtectedState(value, call)));
     return referencesState
+      || envAssignments.some((node) => assignedPatternReferencesProtectedState(node, call))
       || invokesProductionWorker(stage)
       || pathChangingOperationIntersectsProtectedState(words, call)
       || shellWrapperReferencesProtectedState(stage, call)
       || recursivelyTraversesShellPath(words, call);
   }));
+}
+
+function assignedPatternReferencesProtectedState(node: ShellNode, call: PublicationStateCall): boolean {
+  // Inspect complete stored values and conservative later-use fields.
+  return assignedPathnameValues(node).some(({ value, pattern }) => isProtectedStatePath(value, call)
+    || pattern && globScopeIntersectsProtectedState(value, call));
 }
 
 function invokesProductionWorker(stage: string): boolean {

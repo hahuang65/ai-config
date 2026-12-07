@@ -38,6 +38,127 @@ for (const [tool, input] of [
   });
 }
 
+test("both native guards permit quoted documentation regexes in a readlink batch", async () => {
+  const input = { command: 'readlink -f "$HOME/.pi/agent/AGENTS.md"; rg -n \'/reload|reload.*instruction|reload.*extension\' /opt/pi-coding-agent/README.md /opt/pi-coding-agent/docs/extensions.md | head -22' };
+  expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+    { environmentHome: home, platformHome: home })).toBeNull();
+  expect(await piVerdict("Bash", input)).toBeUndefined();
+});
+
+test("both native guards distinguish quoted and escaped regex characters from shell globs", async () => {
+  for (const pattern of [
+    "'/reload.*'", '"/reload.*"', String.raw`/reload\.\*`, '"/reload.*$suffix"',
+    "/'reload.*'", "$'/reload.*'", "'/reload{1,2}'", "'/[r]eload'", "'/reload?'",
+  ]) {
+    const input = { command: `rg -n ${pattern} /tmp/project/README.md` };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })).toBeNull();
+    expect(await piVerdict("Bash", input)).toBeUndefined();
+  }
+});
+
+test("both native guards still protect literal paths and expanding pathname patterns", async () => {
+  for (const command of [
+    `rg '/reload.*' "${home}/.review-publication"`,
+    `head "${home}/.review-publication/signing-key"`,
+    `head "${home}/.review-publication/*"`,
+    `head ${home}/.review-publication*/signing-key`,
+    `head "${home}"/.review-publication*/signing-key`,
+    `head ${home}/.[r]eview-publication/signing-key`,
+    `head ${home}/.review-publicatio?/signing-key`,
+    `head ${home}/{.review-publication,notes}/signing-key`,
+    `bin/check > ${home}/.review-publication*/state`,
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect((await piVerdict("Bash", input) as { block?: boolean })?.block).toBe(true);
+  }
+});
+
+test("both native guards protect assigned patterns that can expand in later unquoted uses", async () => {
+  for (const command of [
+    `key=${home}/.review-publicatio?/signing-key; head $key`,
+    `key='${home}/.review-publicatio?/signing-key'; head $key`,
+    'key="$HOME/.review-publicatio?/signing-key"; head $key',
+    `key=${home}/.review-publicatio\\?/signing-key; head $key`,
+    `key=$'${home}/.review-publicatio\\x3f/signing-key'; head $key`,
+    `key=$(printf '%s' '${home}/.review-publicatio?/signing-key'); head $key`,
+    `key=${home}/.review-publicatio?/state; bin/check > $key`,
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect((await piVerdict("Bash", input) as { block?: boolean })?.block).toBe(true);
+  }
+});
+
+test("both native guards protect patterns emitted by unquoted command substitutions", async () => {
+  for (const command of [
+    'head $(printf "%s" "$HOME/.review-publicatio?/signing-key")',
+    'head `printf "%s" "$HOME/.review-publicatio?/signing-key"`',
+    'head $(printf "%s" "$HOME/.review-publicatio?/signing-key").backup',
+    'bin/check > $(printf "%s" "$HOME/.review-publicatio?/state")',
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect((await piVerdict("Bash", input) as { block?: boolean })?.block).toBe(true);
+  }
+});
+
+test("both native guards permit quoted substitution output and out-of-scope patterns", async () => {
+  for (const command of [
+    'head "$(printf "%s" "$HOME/.review-publicatio?/signing-key")"',
+    'head "`printf "%s" "$HOME/.review-publicatio?/signing-key"`"',
+    "head $(printf '%s' '/tmp/project/*.md')",
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })).toBeNull();
+    expect(await piVerdict("Bash", input)).toBeUndefined();
+  }
+});
+
+test("both native guards protect quoted env assignment patterns", async () => {
+  for (const command of [
+    'env "key=$HOME/.review-publicatio?/signing-key" sh -c \'head $key\'',
+    `env 'key=${home}/.review-publicatio?/signing-key' sh -c 'head $key'`,
+    'command env -u OTHER -- "key=$HOME/.review-publicatio?/signing-key" sh -c \'head $key\'',
+    'env -i env "key=$HOME/.review-publicatio?/signing-key" sh -c \'head $key\'',
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })?.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect((await piVerdict("Bash", input) as { block?: boolean })?.block).toBe(true);
+  }
+});
+
+test("both native guards permit safe env assignments and quoted non-assignment arguments", async () => {
+  for (const command of [
+    "env 'key=/tmp/project/*.md' sh -c 'head $key'",
+    "command env -u OTHER -- 'key=/tmp/project/*.md' sh -c 'head $key'",
+    'env rg "key=$HOME/.review-publicatio?/signing-key" /tmp/project/README.md',
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })).toBeNull();
+    expect(await piVerdict("Bash", input)).toBeUndefined();
+  }
+});
+
+test("both native guards permit assigned patterns scoped outside protected state", async () => {
+  for (const command of [
+    "key='/tmp/project/.review-publicatio?/file'; head $key",
+    "key=$(printf '%s' '/tmp/project/*.md'); head $key",
+  ]) {
+    const input = { command };
+    expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },
+      { environmentHome: home, platformHome: home })).toBeNull();
+    expect(await piVerdict("Bash", input)).toBeUndefined();
+  }
+});
+
 test("both native guards permit a known safe directory assignment before cd", async () => {
   const input = { command: 'set -eu\nrepo="$HOME/.dotfiles/ai"\ncd "$repo"\ngit status --short' };
   expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: "/tmp/project" },
