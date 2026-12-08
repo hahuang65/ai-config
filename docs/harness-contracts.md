@@ -230,6 +230,9 @@ Resolve source-local helpers from the installed skill/configuration source, neve
 Initialize long-lived services only when needed, not merely because an extension factory loads.
 Language servers start lazily; shutdown/reload/session replacement must release resources idempotently.
 Pi footer rendering is TUI-only and disposes its branch listener.
+Its existing extension also owns [Pi logical-directory reporting](pi-location-report.md) through public Core labels, separate from rendering.
+The publisher verifies terminal/PID/Core identity, preserves unrelated labels, retries transient failures within bounds, and isolates replacement/shutdown ordering.
+It reads no conversation files, adds no model tools, and does nothing outside Core.
 WT transitions require interactive native transport; a shell cwd change is never proof of session entry or return.
 WT `new` supports [repository-local file links](../tools/worktree/README.md#local-file-links) through direct local `wt.link` settings, without rewriting tracked files or running setup commands.
 These links share the primary file rather than copying it.
@@ -266,6 +269,7 @@ These suite references identify checks to run, not a claim that every future env
 | WT protocol and hooks | `tools/worktree/tests/cli.rs`, bounded Rust/Python parity, `test/package-worktree-client.test.ts`, `test/package-claude-worktree.test.ts` | Actual model continuation from a hook notification alone. |
 | Native task runtime | `test/package-worktree.test.ts`, `test/package-claude-worktree-runtime.test.ts` | Automatic Claude interactive `/resume`; native interactive `/branch` and `/resume` still require human smoke checks. |
 | Status and theme | `test/package-claude-statusline.test.ts`, `test/package-pi-footer.test.ts`, discovery and manifest tests | Identical host billing, native badge placement, or every terminal's rendering. |
+| Pi logical-directory reporting | `test/package-pi-location.test.ts`, `test/package-pi-location-runtime.test.ts`, footer bundle parity | Live GUI tab-label recovery, every platform, guaranteed freshness after failure, installation, or activation. |
 | Clarification | `test/package-pi-questions.test.ts`, `test/package-install-pi-questions.test.ts`, Claude installer questions, discovery and shared-skill tests | Live tool availability, real keyboard/RPC rendering, human presence, or action authorization. |
 | Session checklist | `test/package-pi-checklist.test.ts`, `test/package-install-checklist.test.ts`, native worktree carry and shared-skill checks | Live rendering, RPC client display, verified task completion from a status alone, or action authority. |
 | Native specialists | `test/package-pi-specialists.test.ts`, `test/package-pi-standalone.test.ts`, `test/package-pi-standalone-runtime.test.ts`, `test/package-install-specialists.test.ts`, ordinary discovery | Snapshot confinement, malicious-extension isolation, real-provider quality, every SDK/platform, or live installation. |

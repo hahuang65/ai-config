@@ -31,6 +31,10 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
   A separate deliberately slow-starting provider still times out before producing bytes, so preparation does not remove startup from production timeout coverage.
   Production timeout handling and the test requests' one-second deadlines remain unchanged.
   The native Claude reviewer suite uses the same driver and skips only for missing host capabilities, never because a build artifact is absent.
+- `package-pi-location.test.ts` checks the existing footer integration's logical-directory publisher with mocked public Core metadata.
+  It covers identity validation, bounded recovery, label preservation, and replacement/shutdown races without reading private state.
+  `package-pi-location-runtime.test.ts` uses a private Core terminal and the real Pi SDK with a synthetic offline model to verify worktree entry, return, resume, unchanged process cwd, and shutdown invalidation.
+  No authenticated model, live user terminal, installation, or activation is involved; native checks skip only for missing Core/Unix capabilities.
 - `guards.test.ts` checks shared guard behavior.
   `package-dangerous-commands.test.ts` checks formatting, host interruption, recursive deletion, process termination, and recognizable download-and-execute commands through both adapters and the generated Pi bundle.
   `package-guard-execution.test.ts` adds command-role, inherited-output, and protected-ancestor regressions through the same shared adapter fixture.

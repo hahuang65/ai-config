@@ -286,6 +286,11 @@ _Avoid_: Alternative active source, reversible switch.
 The independently owned terminal workspace configuration used by both AI setups.
 It stays in the Herdr configuration repository and is not changed by the AI cutover.
 
+**Pi location report**:
+Public Core terminal labels that report Pi's active logical session directory, not its operating-system process directory.
+AI-config owns the publisher in its existing Pi integration; the independently configured Herdr package owns the GUI consumer and version-one public contract.
+Terminal, foreground PID, and Core checks reject accidental identity mismatches, but same-user labels are not an authorization boundary or a guarantee of freshness after publisher failure.
+
 **Native runner**:
 A review or specialist execution adapter that uses the caller's harness without requiring the other harness or its authentication.
 Claude Code and Pi use independent native runners with shared role instructions and equivalent safety requirements.

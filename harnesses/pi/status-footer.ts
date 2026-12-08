@@ -2,6 +2,7 @@
 import path from "node:path";
 import { stripTerminalSequences, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { registerLocationReporting } from "./location-report";
 
 type Theme = { fg: (color: string, text: string) => string };
 type Usage = { input?: number; output?: number; cacheRead?: number; cacheWrite?: number;
@@ -101,6 +102,7 @@ function location(context: Context, branch: string | undefined, theme: Theme) {
 }
 
 export default function statusFooter(pi: ExtensionAPI): void {
+  registerLocationReporting(pi);
   pi.on("session_start", (_event, ctx) => {
     if (ctx.mode !== "tui") return;
     const context = ctx as unknown as Context;

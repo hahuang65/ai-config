@@ -1,5 +1,5 @@
 // harnesses/pi/status-footer.ts
-import path from "node:path";
+import path2 from "node:path";
 
 // bundled source
 var ambiguousMinimalCodePoint = 161;
@@ -717,6 +717,187 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad = false) {
 }
 var pooledStyleTracker = new AnsiCodeTracker;
 
+// harnesses/pi/location-core.ts
+import { stat } from "node:fs/promises";
+import path from "node:path";
+var locationKeys = ["pi.location.v", "pi.location.cwd", "pi.location.pid", "pi.location.core"];
+var controls = /[\u0000-\u001f\u007f-\u009f]/;
+function object(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    throw new Error("Invalid Core metadata");
+  return value;
+}
+function coreClient(pi) {
+  return async (args) => {
+    const result = await pi.exec("hc", [...args, "--json"], { timeout: 1500, maxBuffer: 1024 * 1024 });
+    if (result.code !== 0 || result.killed || result.truncated || Buffer.byteLength(result.stdout) > 1024 * 1024) {
+      throw new Error("Core command unavailable");
+    }
+    return object(JSON.parse(result.stdout));
+  };
+}
+async function verifyCore(run, identity) {
+  const id = object((await run(["server", "status"])).core).id;
+  if (typeof id !== "string" || !id || id.length > 128 || controls.test(id))
+    throw new Error("Invalid Core identity");
+  if (identity.core !== undefined && identity.core !== id)
+    throw new Error("Core identity changed");
+  identity.core = id;
+}
+async function ownTerminal(run, identity) {
+  await verifyCore(run, identity);
+  const terminal = await run(["get", identity.terminal]);
+  if (terminal.address !== identity.terminal || terminal.state !== "live" || object(terminal.foreground).pid !== identity.pid)
+    throw new Error("Terminal identity changed");
+  await verifyCore(run, identity);
+  return terminal;
+}
+async function locationLabels(cwd, identity) {
+  if (typeof cwd !== "string" || !path.isAbsolute(cwd) || controls.test(cwd) || Buffer.byteLength(cwd) > 4096 || !(await stat(cwd)).isDirectory())
+    throw new Error("Invalid logical directory");
+  return {
+    "pi.location.v": "1",
+    "pi.location.cwd": cwd,
+    "pi.location.pid": String(identity.pid),
+    "pi.location.core": identity.core
+  };
+}
+function matchesLabels(value, expected) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return false;
+  return locationKeys.every((key) => value[key] === expected[key]);
+}
+async function setLocation(run, identity, labels) {
+  const result = await run(["label", identity.terminal, ...locationKeys.map((key) => `${key}=${labels?.[key] ?? ""}`)]);
+  const acknowledged = labels ? matchesLabels(result.labels, labels) : locationKeys.every((key) => object(result.labels)[key] === undefined);
+  if (result.address !== identity.terminal || result.state !== "live" || object(result.foreground).pid !== identity.pid || !acknowledged)
+    throw new Error("Core did not acknowledge the report");
+}
+
+// harnesses/pi/location-report.ts
+var key = Symbol.for("ai-config.pi-location.v1");
+function coordinator() {
+  const registry = globalThis;
+  return registry[key] ??= { tail: Promise.resolve() };
+}
+function warning(context, message) {
+  if (context.hasUI)
+    context.ui.notify(message, "warning");
+  else
+    console.error(message);
+}
+
+class LocationReporter {
+  context;
+  shared = coordinator();
+  owner = Symbol();
+  run;
+  identity;
+  retired = false;
+  attempted;
+  pending;
+  retry;
+  failures = 0;
+  constructor(pi, context, terminal) {
+    this.context = context;
+    this.run = coreClient(pi);
+    this.identity = { terminal, pid: process.pid };
+    this.shared.active = this.owner;
+  }
+  current() {
+    return !this.retired && this.shared.active === this.owner;
+  }
+  serial(work) {
+    const result = this.shared.tail.then(work);
+    this.shared.tail = result.catch(() => {});
+    return result;
+  }
+  warn() {
+    warning(this.context, "Pi directory reporting is unavailable. Check hc and the Core terminal, then reload Pi.");
+  }
+  publish() {
+    if (this.pending || !this.current())
+      return this.pending ?? Promise.resolve();
+    this.pending = this.serial(async () => {
+      if (!this.current())
+        return;
+      await ownTerminal(this.run, this.identity);
+      const labels = await locationLabels(this.context.sessionManager.getCwd(), this.identity);
+      if (!this.current())
+        return;
+      this.attempted = labels;
+      this.shared.reportOwner = this.owner;
+      await setLocation(this.run, this.identity, labels);
+      this.failures = 0;
+    }).catch(() => {
+      if (!this.current())
+        return;
+      const delay = [250, 1000][this.failures++];
+      if (delay === undefined) {
+        this.warn();
+        return;
+      }
+      this.retry = setTimeout(() => {
+        this.retry = undefined;
+        this.publish();
+      }, delay);
+      this.retry.unref?.();
+    }).finally(() => {
+      this.pending = undefined;
+    });
+    return this.pending;
+  }
+  recover() {
+    if (this.failures < 3)
+      return;
+    this.failures = 0;
+    return this.publish();
+  }
+  async stop() {
+    if (this.retired)
+      return;
+    this.retired = true;
+    clearTimeout(this.retry);
+    await this.serial(async () => {
+      try {
+        if (this.shared.reportOwner !== this.owner || !this.attempted)
+          return;
+        const terminal = await ownTerminal(this.run, this.identity);
+        if (this.shared.reportOwner === this.owner && matchesLabels(terminal.labels, this.attempted)) {
+          await setLocation(this.run, this.identity);
+        }
+      } finally {
+        if (this.shared.reportOwner === this.owner)
+          this.shared.reportOwner = undefined;
+        if (this.shared.active === this.owner)
+          this.shared.active = undefined;
+      }
+    }).catch(() => this.warn());
+  }
+}
+function registerLocationReporting(pi) {
+  let reporter;
+  pi.on("session_start", async (_event, ctx) => {
+    const terminal = process.env.HC_TERMINAL_ID;
+    if (!terminal)
+      return;
+    if (!/^t[0-9a-z]+$/.test(terminal)) {
+      warning(ctx, "Pi directory reporting requires a bare local Core terminal ID.");
+      return;
+    }
+    if (reporter)
+      await reporter.stop();
+    reporter = new LocationReporter(pi, ctx, terminal);
+    await reporter.publish();
+  });
+  pi.on("session_shutdown", async () => {
+    await reporter?.stop();
+  });
+  pi.on("agent_start", async () => {
+    await reporter?.recover();
+  });
+}
+
 // harnesses/pi/status-footer.ts
 function safeText(value, maximum) {
   if (typeof value !== "string")
@@ -792,8 +973,8 @@ function stats(context) {
 function location(context, branch, theme) {
   const cwd = safeText(context.sessionManager.getCwd?.() ?? context.cwd, 1024);
   const home = process.env.HOME;
-  const relative = home ? path.relative(home, cwd) : cwd;
-  const directory = home && relative && !relative.startsWith("..") && !path.isAbsolute(relative) ? `~${path.sep}${relative}` : relative === "" && home ? "~" : cwd;
+  const relative = home ? path2.relative(home, cwd) : cwd;
+  const directory = home && relative && !relative.startsWith("..") && !path2.isAbsolute(relative) ? `~${path2.sep}${relative}` : relative === "" && home ? "~" : cwd;
   const name = safeText(context.sessionManager.getSessionName?.(), 100);
   const gitBranch = safeText(branch, 120);
   return {
@@ -802,6 +983,7 @@ function location(context, branch, theme) {
   };
 }
 function statusFooter(pi) {
+  registerLocationReporting(pi);
   pi.on("session_start", (_event, ctx) => {
     if (ctx.mode !== "tui")
       return;

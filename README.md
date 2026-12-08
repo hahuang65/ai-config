@@ -23,6 +23,8 @@ The installed package provides:
 - Shared [STE-inspired writing guidance](rules/writing.md) for replies, documents, comments, and commit messages.
   These practical defaults preserve technical meaning without a plugin, automatic enforcement, or a claim of ASD-STE100 compliance.
 - The familiar two-line Claude and Pi status displays and Catppuccin themes, without agentmemory.
+  The existing Pi integration also publishes its verified logical directory through public Core terminal labels, without commands in footer rendering.
+  It does nothing outside a Core terminal; see [Pi location reporting](docs/pi-location-report.md) for lifecycle, privacy, and rollout limits.
 - Claude's feature-disable settings and a [shared language-server catalogue](docs/language-servers.md) for Python, Ruby, Lua, Go, Shell, Terraform, TypeScript/JavaScript, and Rust.
   Claude consumes a generated language-server-only plugin; Pi provides an on-demand `lsp` tool for navigation and diagnostics.
   Server tools are declared in `mise.toml` and provisioned explicitly, never by the harness adapters.
