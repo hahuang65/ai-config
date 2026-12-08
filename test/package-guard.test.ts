@@ -263,7 +263,6 @@ test("both native guards keep uncertain redirected directory changes fail-closed
     'cd - && bin/check > /tmp/check.log',
     'cd /tmp/project || bin/check > /tmp/check.log',
     'true || cd /tmp/project && bin/check > /tmp/check.log',
-    '(cd web && bin/check) > /tmp/check.log',
   ]) {
     const input = { command };
     expect(evaluateClaudePayload({ tool_name: "Bash", tool_input: input, cwd: project },

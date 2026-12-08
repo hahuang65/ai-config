@@ -34,6 +34,7 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
 - `guards.test.ts` checks shared guard behavior.
   `package-dangerous-commands.test.ts` checks formatting, host interruption, recursive deletion, process termination, and recognizable download-and-execute commands through both adapters and the generated Pi bundle.
   `package-guard-execution.test.ts` adds command-role, inherited-output, and protected-ancestor regressions through the same shared adapter fixture.
+  `package-guard-subshell.test.ts` checks scoped subshell directory changes, parent-relative redirects, and protected-state refusals through both native adapters.
   Dangerous commands are evaluated only as strings, never executed; disposable paths cover cleanup exceptions and symlink refusal.
   `package-guard-parser.test.ts` verifies generated parser assets, native Node/Pi loading without `node_modules`, and fail-closed missing-parser and malformed-input behavior.
   Guard and parser bundle parity use a fresh, five-second Bun CLI build, matching production and isolating an in-process resolution failure reproduced after native reviewer fixtures.

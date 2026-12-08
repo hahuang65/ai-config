@@ -1,9 +1,9 @@
 import { realpathSync } from "node:fs";
 import path from "node:path";
 
-import { anyPipeline, stageWords, wordValue, redirects, literalWord } from "./bash-command";
+import { anyPipeline, stageNode, stageWords, wordValue, redirects, literalWord } from "./bash-command";
 import { invocation, invocationNodes, nestedCommand, SHELLS } from "./command-invocations";
-import { fields, ShellSyntaxError, type ShellNode } from "./shell-parser";
+import { field, fields, named, ShellSyntaxError, type ShellNode } from "./shell-parser";
 import { shellDirectoryAccess } from "./shell-directory-tracking";
 import { inlineProgramAccessesProtectedState } from "./inline-program-state-guard";
 import { assignedPathnameValues, pathnameValues, pathnameWords } from "./pathname-patterns";
@@ -166,21 +166,46 @@ function shellReferencesProtectedPublicationState(call: PublicationStateCall): b
 }
 
 function pipelineReferencesProtectedState(statement: string, call: PublicationStateCall): boolean {
+  const node = stageNode(statement);
+  const body = node?.type === "redirected_statement" ? field(node, "body") : node;
+  if (body?.type === "subshell") {
+    // Outer redirects use the parent directory; the body has its own directory states.
+    return redirects(statement).some((redirect) => redirectReferencesProtectedState(redirect, call))
+      || shellWrapperReferencesProtectedState(statement, call);
+  }
   return anyPipeline(statement, (stages) => stages.some((stage) => {
     const nodes = [...pathnameWords(stageWords(stage)), ...redirects(stage).flatMap((redirect) => fields(redirect, "destination"))];
     const words = invocation(stage);
     const envAssignments: ShellNode[] = [];
     invocationNodes(stage, (node) => envAssignments.push(node));
-    const referencesState = nodes.some((node) => isProtectedStatePath(wordValue(node), call)
-      || pathnameValues(node).some(({ value, pattern }) => isProtectedStatePath(value, call)
-        || pattern && globScopeIntersectsProtectedState(value, call)));
+    const referencesState = nodes.some((node) => pathnameReferencesProtectedState(node, call));
     return referencesState
       || envAssignments.some((node) => assignedPatternReferencesProtectedState(node, call))
       || invokesProductionWorker(stage)
       || pathChangingOperationIntersectsProtectedState(words, call)
       || shellWrapperReferencesProtectedState(stage, call)
       || recursivelyTraversesShellPath(words, call);
-  }));
+  }), (substitution) => substitutionReferencesProtectedState(substitution, call));
+}
+
+function redirectReferencesProtectedState(redirect: ShellNode, call: PublicationStateCall): boolean {
+  return fields(redirect, "destination").some((destination) => pathnameReferencesProtectedState(destination, call))
+    || substitutionReferencesProtectedState(redirect, call);
+}
+
+function substitutionReferencesProtectedState(node: ShellNode, call: PublicationStateCall): boolean {
+  if (["command_substitution", "process_substitution"].includes(node.type)) {
+    return shellReferencesProtectedPublicationState({
+      ...call, command: named(node).map((child) => child.text).join("\n"),
+    });
+  }
+  return named(node).some((child) => substitutionReferencesProtectedState(child, call));
+}
+
+function pathnameReferencesProtectedState(node: ShellNode, call: PublicationStateCall): boolean {
+  return isProtectedStatePath(wordValue(node), call)
+    || pathnameValues(node).some(({ value, pattern }) => isProtectedStatePath(value, call)
+      || pattern && globScopeIntersectsProtectedState(value, call));
 }
 
 function assignedPatternReferencesProtectedState(node: ShellNode, call: PublicationStateCall): boolean {

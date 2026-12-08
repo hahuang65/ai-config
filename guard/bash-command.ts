@@ -120,9 +120,16 @@ export function stdoutRedirects(stage: string): string[] {
   return destination ? [wordValue(destination)] : [];
 }
 
-/** Visit syntax-defined pipelines and executable children, never the contents of quoted examples. */
-export function anyPipeline(command: string, predicate: (stages: string[]) => boolean): boolean {
+/** Visit executable children; an optional substitution inspector owns their nested shell scope. */
+export function anyPipeline(
+  command: string,
+  predicate: (stages: string[]) => boolean,
+  inspectSubstitution?: (node: ShellNode) => boolean,
+): boolean {
   function visit(node: ShellNode, inPipeline = false): boolean {
+    if (inspectSubstitution && ["command_substitution", "process_substitution"].includes(node.type)) {
+      return inspectSubstitution(node);
+    }
     const body = node.type === "redirected_statement" ? field(node, "body") : undefined;
     if (body?.type === "pipeline") {
       const stages = named(body).filter((child) => child.type !== "comment");

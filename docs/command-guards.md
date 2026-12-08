@@ -95,6 +95,11 @@ The guard does not resolve arbitrary aliases, variables, encoded programs, exter
 Publication-state directory tracking accepts only syntax-proven literals and explicitly known variable values; uncertain directory changes remain refused.
 Within `&&` chains, later commands use successful directory-change states, with redirects attached to their final command.
 Subsequent unconditional commands are checked against every possible directory, including skipped and failed directory changes.
+Parenthesized subshells inspect their bodies with separate directory states and leave the parent directory unchanged.
+Outer subshell redirects resolve in the parent directory; redirects inside the body resolve in its tracked directory.
+Command and process substitutions in redirects inherit that directory and track their own changes without changing the caller's directory.
+Nested substitutions inherit the directory tracked at their point of execution.
+This permits safe commands such as `(cd web && bin/check) > /tmp/check.log` without permitting protected-state access.
 Other control flow containing directory changes remains refused.
 The directory resolver preserves `cd --` option termination and leaves other option-bearing `cd` forms unresolved.
 Subsequent commands in those unresolved states remain refused.

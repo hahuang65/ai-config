@@ -3756,8 +3756,11 @@ function stdoutRedirects(stage) {
   const destination = field(node, "destination");
   return destination ? [wordValue(destination)] : [];
 }
-function anyPipeline(command, predicate) {
+function anyPipeline(command, predicate, inspectSubstitution) {
   function visit(node, inPipeline = false) {
+    if (inspectSubstitution && ["command_substitution", "process_substitution"].includes(node.type)) {
+      return inspectSubstitution(node);
+    }
     const body2 = node.type === "redirected_statement" ? field(node, "body") : undefined;
     if (body2?.type === "pipeline") {
       const stages = named(body2).filter((child) => child.type !== "comment");
@@ -4332,9 +4335,10 @@ function directoryStep(statement, state, home) {
   const directoryChange = invocation(statement)[0] === "cd";
   const executable = anyInvocation(statement, () => true);
   const node = stageNode(statement);
+  const body2 = node?.type === "redirected_statement" ? field(node, "body") : node;
   if (state.resolutionLost && !directoryChange && executable)
     return null;
-  if (!directoryChange && !commandNode(node) && anyInvocation(statement, ([name2]) => name2 === "cd"))
+  if (!directoryChange && !commandNode(node) && body2?.type !== "subshell" && anyInvocation(statement, ([name2]) => name2 === "cd"))
     return null;
   if (directoryChange) {
     const cwd = changedDirectory(statement, state, home);
@@ -4670,14 +4674,35 @@ function shellReferencesProtectedPublicationState(call) {
   return shellDirectoryAccess(call.command, call, (statement, cwd) => pipelineReferencesProtectedState(statement, { ...call, cwd }), (cwd) => isProtectedStatePath(cwd, call));
 }
 function pipelineReferencesProtectedState(statement, call) {
+  const node = stageNode(statement);
+  const body2 = node?.type === "redirected_statement" ? field(node, "body") : node;
+  if (body2?.type === "subshell") {
+    return redirects(statement).some((redirect) => redirectReferencesProtectedState(redirect, call)) || shellWrapperReferencesProtectedState(statement, call);
+  }
   return anyPipeline(statement, (stages) => stages.some((stage) => {
     const nodes = [...pathnameWords(stageWords(stage)), ...redirects(stage).flatMap((redirect) => fields(redirect, "destination"))];
     const words = invocation(stage);
     const envAssignments = [];
-    invocationNodes(stage, (node) => envAssignments.push(node));
-    const referencesState = nodes.some((node) => isProtectedStatePath(wordValue(node), call) || pathnameValues(node).some(({ value, pattern }) => isProtectedStatePath(value, call) || pattern && globScopeIntersectsProtectedState(value, call)));
-    return referencesState || envAssignments.some((node) => assignedPatternReferencesProtectedState(node, call)) || invokesProductionWorker(stage) || pathChangingOperationIntersectsProtectedState(words, call) || shellWrapperReferencesProtectedState(stage, call) || recursivelyTraversesShellPath(words, call);
-  }));
+    invocationNodes(stage, (node2) => envAssignments.push(node2));
+    const referencesState = nodes.some((node2) => pathnameReferencesProtectedState(node2, call));
+    return referencesState || envAssignments.some((node2) => assignedPatternReferencesProtectedState(node2, call)) || invokesProductionWorker(stage) || pathChangingOperationIntersectsProtectedState(words, call) || shellWrapperReferencesProtectedState(stage, call) || recursivelyTraversesShellPath(words, call);
+  }), (substitution) => substitutionReferencesProtectedState(substitution, call));
+}
+function redirectReferencesProtectedState(redirect, call) {
+  return fields(redirect, "destination").some((destination) => pathnameReferencesProtectedState(destination, call)) || substitutionReferencesProtectedState(redirect, call);
+}
+function substitutionReferencesProtectedState(node, call) {
+  if (["command_substitution", "process_substitution"].includes(node.type)) {
+    return shellReferencesProtectedPublicationState({
+      ...call,
+      command: named(node).map((child) => child.text).join(`
+`)
+    });
+  }
+  return named(node).some((child) => substitutionReferencesProtectedState(child, call));
+}
+function pathnameReferencesProtectedState(node, call) {
+  return isProtectedStatePath(wordValue(node), call) || pathnameValues(node).some(({ value, pattern }) => isProtectedStatePath(value, call) || pattern && globScopeIntersectsProtectedState(value, call));
 }
 function assignedPatternReferencesProtectedState(node, call) {
   return assignedPathnameValues(node).some(({ value, pattern }) => isProtectedStatePath(value, call) || pattern && globScopeIntersectsProtectedState(value, call));

@@ -159,6 +159,39 @@ test("the installed Pi guard bundle refuses unmodeled cd options and preserves o
     .toMatchObject({ block: true });
 });
 
+test("the installed Pi guard bundle scopes subshell directories and redirects independently", async () => {
+  for (const command of [
+    '(cd /tmp && pwd) && git status --short',
+    '(cd web && bin/check) > /tmp/check.log',
+    '( (cd /tmp && pwd) && git status --short)',
+    '(cd /tmp && cat .review-publication/signing-key)',
+  ]) expect(await verdict("bash", { command }, homedir())).toBeUndefined();
+  for (const command of [
+    '(cd "$HOME/.claude" && cat review-publication-sessions/session)',
+    '(cd /tmp && pwd); cat .review-publication/signing-key',
+    '(cd /tmp && pwd) > .review-publication/output',
+    '(cd "$destination" && pwd)',
+  ]) expect(await verdict("bash", { command }, homedir())).toMatchObject({ block: true });
+});
+
+test("the installed Pi guard bundle inspects executable substitutions in outer subshell redirects", async () => {
+  for (const command of [
+    '(cd /tmp && pwd) < <(cat "$HOME/.review-publication/signing-key")',
+    '(cd /tmp && pwd) < <(review-publication --inetd)',
+    '(cd /tmp && pwd) < <(cd "$HOME/.claude" && cat review-publication-sessions/session)',
+    '(cd /tmp && pwd) < <(cd "$HOME/.claude" && cat <(cd .. && cat .review-publication/signing-key))',
+    '(cd /tmp && pwd) < <(cat .review-publication/signing-key)',
+    '(cd /tmp && pwd) > "$(review-publication --inetd)"',
+    '(cd /tmp && pwd) < <(cd /tmp && pwd); cat .review-publication/signing-key',
+  ]) expect(await verdict("bash", { command }, homedir())).toMatchObject({ block: true });
+  for (const command of [
+    '(cd /tmp && pwd) < <(printf ready)',
+    '(cd /tmp && pwd) < <(cd /tmp && cat .review-publication/signing-key)',
+    '(cd /tmp && pwd) < <(cd /tmp && cat <(cat .review-publication/signing-key))',
+    '(cd /tmp && pwd) > "$(printf /tmp/check.log)"',
+  ]) expect(await verdict("bash", { command }, homedir())).toBeUndefined();
+});
+
 test("the installed Pi guard bundle resolves only static safe directory assignments", async () => {
   expect(await verdict("bash", { command: 'set -eu\nrepo="$HOME/.dotfiles/ai"\ncd "$repo"\ngit status --short' })).toBeUndefined();
   expect(await verdict("bash", { command: 'repo=$(printf /tmp/project)\ncd "$repo"\ngit status --short' }))

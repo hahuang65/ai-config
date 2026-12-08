@@ -65,8 +65,11 @@ function directoryStep(statement: string, state: DirectoryState, home?: string):
   const directoryChange = invocation(statement)[0] === "cd";
   const executable = anyInvocation(statement, () => true);
   const node = stageNode(statement);
+  const body = node?.type === "redirected_statement" ? field(node, "body") : node;
   if (state.resolutionLost && !directoryChange && executable) return null;
-  if (!directoryChange && !commandNode(node) && anyInvocation(statement, ([name]) => name === "cd")) return null;
+  // The reference check inspects subshells recursively; their directory changes cannot escape.
+  if (!directoryChange && !commandNode(node) && body?.type !== "subshell"
+    && anyInvocation(statement, ([name]) => name === "cd")) return null;
   if (directoryChange) {
     const cwd = changedDirectory(statement, state, home);
     return {
