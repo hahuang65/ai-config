@@ -1,0 +1,10 @@
+{
+  "tui.editor.cursorUp": ["up", "ctrl+p"],
+  "tui.editor.cursorDown": ["down", "ctrl+n"],
+  "tui.altScreen.halfPageUp": "ctrl+shift+u",
+  "tui.altScreen.halfPageDown": "ctrl+shift+d",
+  "app.model.cycleForward": [],
+  "app.model.cycleBackward": [],
+  "app.session.togglePath": [],
+  "app.session.toggleNamedFilter": []
+}

@@ -104,6 +104,9 @@ test("install.sh manages ownership and settings in a disposable home without tou
     mkdirSync(join(setup.home, ".pi/agent"), { recursive: true });
     const settings = join(setup.home, ".pi/agent/settings.json");
     writeFileSync(settings, JSON.stringify({ defaultProvider: "personal-provider", defaultModel: "personal-model" }));
+    const claudeSettings = join(setup.home, ".claude/settings.json");
+    mkdirSync(join(setup.home, ".claude"));
+    writeFileSync(claudeSettings, JSON.stringify({ model: "personal-model" }));
     const personal = join(setup.home, ".pi/agent/personal.md");
     writeFileSync(personal, "unrelated resource\n");
     const result = setup.run();
@@ -113,6 +116,27 @@ test("install.sh manages ownership and settings in a disposable home without tou
     expect(JSON.parse(readFileSync(settings, "utf8"))).toMatchObject({
       defaultProvider: "personal-provider", defaultModel: "personal-model", theme: "catppuccin-mocha",
     });
+    const pi = join(setup.home, ".pi/agent/keybindings.json");
+    const claude = join(setup.home, ".claude/keybindings.json");
+    expect(readlinkSync(pi)).toBe(join(setup.source, "harnesses/pi/keybindings.json"));
+    expect(readlinkSync(claude)).toBe(join(setup.source, "harnesses/claude/keybindings.json"));
+    expect(JSON.parse(readFileSync(pi, "utf8"))).toEqual({
+      "tui.editor.cursorUp": ["up", "ctrl+p"],
+      "tui.editor.cursorDown": ["down", "ctrl+n"],
+      "tui.altScreen.halfPageUp": "ctrl+shift+u",
+      "tui.altScreen.halfPageDown": "ctrl+shift+d",
+      "app.model.cycleForward": [],
+      "app.model.cycleBackward": [],
+      "app.session.togglePath": [],
+      "app.session.toggleNamedFilter": [],
+    });
+    expect(JSON.parse(readFileSync(claude, "utf8"))).toEqual({ bindings: [{
+      context: "Scroll",
+      bindings: { "ctrl+shift+u": "scroll:halfPageUp", "ctrl+shift+d": "scroll:halfPageDown" },
+    }] });
+    const installedClaude = JSON.parse(readFileSync(claudeSettings, "utf8"));
+    expect(installedClaude.tui).toBe("fullscreen");
+    expect(installedClaude.model).toBe("personal-model");
     expect(readFileSync(personal, "utf8")).toBe("unrelated resource\n");
     const record = join(setup.home, ".local/state/ai-config/installation.json");
     const ownership = readFileSync(record, "utf8");
@@ -154,6 +178,26 @@ test("install.sh preserves a failed build's status and never starts installation
     expect(existsSync(join(setup.home, ".local"))).toBe(false);
   } finally { setup.clean(); }
 });
+
+test("install.sh refuses to adopt matching personal keybinding files", () => {
+  for (const [destination, target] of [
+    [".claude", "harnesses/claude"],
+    [".pi/agent", "harnesses/pi"],
+  ]) {
+    const setup = installFixture();
+    try {
+      mkdirSync(join(setup.home, destination), { recursive: true });
+      const file = join(setup.home, destination, "keybindings.json");
+      const contents = readFileSync(join(setup.source, target, "keybindings.json"), "utf8");
+      writeFileSync(file, contents);
+      const result = setup.run();
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`Refusing an unrelated destination: ${destination}/keybindings.json`);
+      expect(readFileSync(file, "utf8")).toBe(contents);
+      expect(existsSync(join(setup.home, ".local/state/ai-config/installation.json"))).toBe(false);
+    } finally { setup.clean(); }
+  }
+}, installerScenarioGuard(2));
 
 test("install.sh reports installation failure without adopting an unrelated file", () => {
   const setup = installFixture();

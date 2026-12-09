@@ -21,8 +21,9 @@ test("shell installer catalogue accepts the package and retains recorded old com
   expect(validate(old, "record").status).toBe(0);
 });
 
-test("shell installer rejects missing safety resources and public aliases for private helpers", () => {
+test("shell installer rejects missing required resources and public aliases for private helpers", () => {
   for (const destination of [".claude/CLAUDE.md", ".pi/agent/AGENTS.md", ".claude/hooks/guard.ts",
+    ".claude/keybindings.json", ".pi/agent/keybindings.json",
     ".claude/skills/code", ".pi/agent/agents/fact-checker.md", ".pi/agent/extensions/lsp.ts", ".local/bin/review-change",
     ".local/share/bash-completion/completions/wt", ".local/share/bash-completion/completions/worktree",
     ".local/share/ai-config/bash/wt.bash"]) {

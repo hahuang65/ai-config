@@ -61,6 +61,7 @@ The same source supplies both harnesses wherever two routes are listed.
 | [Claude WT](../harnesses/claude/worktree.ts) | `.claude/hooks/worktree.ts`; shares [WT client](../harnesses/worktree-client.ts) with Pi. |
 | [Claude status](../harnesses/claude/statusline.ts) | `.claude/statusline.ts`. |
 | [Claude theme](../harnesses/claude/themes/catppuccin-mocha.json) | `.claude/themes/catppuccin-mocha.json`; host-specific theme schema. |
+| [Claude keybindings](../harnesses/claude/keybindings.json) | `.claude/keybindings.json`; fullscreen half-page scrolling. |
 | [Claude LSP plugin](../harnesses/claude/plugins/ai-local-lsp) | `.claude/plugins/ai-local-lsp`; generated language-server-only plugin. |
 | [Pi guard bundle](../harnesses/pi/guard-policies.bundle.ts) | `.pi/agent/extensions/guard-policies.ts`; authored in [guard-policies.ts](../harnesses/pi/guard-policies.ts). |
 | [Pi feedback bundle](../harnesses/pi/review-feedback.bundle.ts) | `.pi/agent/extensions/review-feedback.ts`; authored in [review-feedback.ts](../harnesses/pi/review-feedback.ts), using the source-local [feedback client](../harnesses/review-feedback-client.ts). |
@@ -73,6 +74,7 @@ The same source supplies both harnesses wherever two routes are listed.
 | [Pi specialist policy](../harnesses/pi/specialists/policy.json) | `.pi/agent/extensions/subagent/config.json`; owned read-only engine configuration, not adoption of an existing personal file. |
 | [Pi Worklog bundle](../harnesses/pi/worklog.bundle.ts) | `.pi/agent/extensions/worklog.ts`; authored in [worklog.ts](../harnesses/pi/worklog.ts), with [out-of-band capture contracts](worklog-capture.md). |
 | [Pi theme](../harnesses/pi/themes/catppuccin-mocha.json) | `.pi/agent/themes/catppuccin-mocha.json`; same palette intent, different schema. |
+| [Pi keybindings](../harnesses/pi/keybindings.json) | `.pi/agent/keybindings.json`; fullscreen half-page scrolling and prompt history. |
 | [Deliver](../commands/deliver.md) | `.claude/commands/deliver.md`, `.pi/agent/prompts/deliver.md`. |
 | [Rebase](../commands/rebase.md) | `.claude/commands/rebase.md`, `.pi/agent/prompts/rebase.md`. |
 | [Claude WT prompt](../harnesses/claude/commands/wt.md) | `.claude/commands/wt.md`; guidance, unlike Pi's executable `/wt` handler. |
@@ -136,6 +138,7 @@ The exact permission patterns remain in the [manifest](../manifest.json) and [pe
 | `.claude/settings.json` | `hooks.UserPromptSubmit`, `hooks.SessionEnd`, `hooks.StopFailure` | Abandon interrupted feedback claims without marking them answered (10s). |
 | `.claude/settings.json` | `hooks.WorktreeCreate`, `hooks.WorktreeRemove` | WT creation (120s), block native cleanup (15s). |
 | `.claude/settings.json` | `theme` | `custom:catppuccin-mocha`. |
+| `.claude/settings.json` | `tui` | `fullscreen` enables in-app transcript scrolling. |
 | `.claude/settings.json` | `statusLine.type`, `statusLine.command` | Command renderer via Bun; no transcript or memory-service reads. |
 | `.claude/settings.json` | `disableArtifact`, `disableBundledSkills`, `disableClaudeAiConnectors`, `disableRemoteControl`, `disableWorkflows` | All true; prefer owned local artifacts/workflows without disabling ordinary resource discovery. |
 | `.claude/settings.json` | `enabledPlugins.lua-lsp@claude-plugins-official`, `enabledPlugins.bash-language-server@claude-code-lsps`, `enabledPlugins.terraform-ls@claude-code-lsps`, `enabledPlugins.gopls-lsp@claude-plugins-official` | All false; avoid duplicates of the shared plugin, do not delete caches or unrelated plugins. |
@@ -149,7 +152,8 @@ The exact permission patterns remain in the [manifest](../manifest.json) and [pe
 Claude's denied host identifiers are fully listed in the [tool inventory](harness-tool-inventory.md#claude-code), including the unverified defensive `DesignSync` name.
 Disabling Claude.ai connectors does not disable all independent MCP servers.
 Pi does not emulate each Claude feature flag; absence of a package-installed equivalent is not a host-wide prohibition.
-Neither harness's login, chosen model/thinking, saved conversations, project trust, personal keybindings, or independent integrations are adopted by this package.
+The package installs its own complete keybinding files and refuses to replace existing personal files.
+It does not adopt either harness's login, chosen model or thinking level, saved conversations, project trust, or independent integrations.
 
 ## Safety contracts and policy coverage
 

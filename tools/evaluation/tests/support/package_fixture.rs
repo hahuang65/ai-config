@@ -79,6 +79,8 @@ pub fn populate(root: &Path) {
         "commands/deliver.md",
         "commands/rebase.md",
         "harnesses/claude/commands/wt.md",
+        "harnesses/claude/keybindings.json",
+        "harnesses/pi/keybindings.json",
         "skills/commit/SKILL.md",
         "harnesses/claude/guard.ts",
         "harnesses/claude/statusline.ts",
@@ -204,6 +206,8 @@ pub fn manifest(root: &Path) {
     }], "links": [
         {"destination": ".claude/CLAUDE.md", "target": "baseline.md"},
         {"destination": ".pi/agent/AGENTS.md", "target": "baseline.md"},
+        {"destination": ".claude/keybindings.json", "target": "harnesses/claude/keybindings.json"},
+        {"destination": ".pi/agent/keybindings.json", "target": "harnesses/pi/keybindings.json"},
         {"destination": ".claude/hooks/guard.ts", "target": "harnesses/claude/guard.ts"},
         {"destination": ".claude/hooks/worktree.ts", "target": "harnesses/claude/worktree.ts"},
         {"destination": ".claude/hooks/review-feedback.ts", "target": "harnesses/claude/review-feedback.ts"},

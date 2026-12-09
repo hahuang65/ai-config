@@ -207,6 +207,12 @@ With `bash-completion` already enabled, future Bash sessions load these entries 
 The installer does not install that optional package or modify Bash startup files.
 Already-open shells can load completion with `source <(wt completions bash)`.
 
+The installer links the complete [Claude](harnesses/claude/keybindings.json) and [Pi](harnesses/pi/keybindings.json) keybinding files into their config roots and sets Claude's `tui` to `fullscreen`.
+In fullscreen, `Ctrl+Shift+U` and `Ctrl+Shift+D` scroll by half a page when the terminal forwards them, and the built-in `Ctrl+End` returns to the latest message.
+Before installing these managed resources for the first time, move any existing `~/.claude/keybindings.json` and `~/.pi/agent/keybindings.json` aside as backups.
+If `~/.claude/settings.json` already contains a personal `tui` setting, back up that file and remove only the `tui` field before installing.
+The installer refuses to replace unowned files or settings, even when they match.
+
 Installation also owns `~/.local/share/ai-config/bash/wt.bash`, linked to `tools/worktree/src/shell.bash`.
 A guarded loader in independently managed Bash configuration can source it at startup when the installed WT executable and fragment exist.
 The AI installer never rewrites `.bashrc`, `.bash_profile`, or another repository's configuration.

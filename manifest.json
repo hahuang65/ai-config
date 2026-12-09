@@ -4,6 +4,8 @@
   "links": [
     { "destination": ".claude/CLAUDE.md", "target": "baseline.md" },
     { "destination": ".pi/agent/AGENTS.md", "target": "baseline.md" },
+    { "destination": ".claude/keybindings.json", "target": "harnesses/claude/keybindings.json" },
+    { "destination": ".pi/agent/keybindings.json", "target": "harnesses/pi/keybindings.json" },
     { "destination": ".claude/hooks/guard.ts", "target": "harnesses/claude/guard.ts" },
     { "destination": ".claude/hooks/worktree.ts", "target": "harnesses/claude/worktree.ts" },
     { "destination": ".claude/hooks/review-feedback.ts", "target": "harnesses/claude/review-feedback.ts" },
@@ -97,6 +99,7 @@
     { "destination": ".claude/settings.json", "path": ["hooks", "SessionEnd"], "mode": "array_entry", "value": { "hooks": [{ "type": "command", "command": "bun ~/.claude/hooks/review-feedback.ts", "timeout": 10 }] } },
     { "destination": ".claude/settings.json", "path": ["hooks", "StopFailure"], "mode": "array_entry", "value": { "hooks": [{ "type": "command", "command": "bun ~/.claude/hooks/review-feedback.ts", "timeout": 10 }] } },
     { "destination": ".claude/settings.json", "path": ["theme"], "mode": "value", "value": "custom:catppuccin-mocha" },
+    { "destination": ".claude/settings.json", "path": ["tui"], "mode": "value", "value": "fullscreen" },
     { "destination": ".claude/settings.json", "path": ["statusLine", "type"], "mode": "value", "value": "command" },
     { "destination": ".claude/settings.json", "path": ["statusLine", "command"], "mode": "value", "value": "bun ~/.claude/statusline.ts" },
     { "destination": ".claude/settings.json", "path": ["disableArtifact"], "mode": "value", "value": true },

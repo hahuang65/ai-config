@@ -7,7 +7,8 @@ def link_destination:
   . as $path
   | ([".claude/CLAUDE.md", ".claude/AGENTS.md", ".claude/statusline.sh", ".claude/statusline.ts",
       ".claude/hooks.json", ".claude/plugins/ai-worktree", ".claude/plugins/ai-local-lsp",
-      ".pi/agent/AGENTS.md", ".pi/agent/SYSTEM.md", ".pi/agent/APPEND_SYSTEM.md"] | index($path)) != null
+      ".claude/keybindings.json", ".pi/agent/keybindings.json", ".pi/agent/AGENTS.md",
+      ".pi/agent/SYSTEM.md", ".pi/agent/APPEND_SYSTEM.md"] | index($path)) != null
     or test("^\\.claude/(skills|commands|agents|hooks|themes)/.+$")
     or test("^\\.pi/agent/(skills|prompts|agents|extensions|themes)/.+$")
     or test("^\\.local/bin/[^/]+$")
@@ -65,6 +66,8 @@ def bash_integration: {".local/share/ai-config/bash/wt.bash": "tools/worktree/sr
 def private_tools: ["tools/artifact-review/target/release/review-artifact", "tools/evaluation/target/release/consult"];
 def bootstrap: {
   ".claude/CLAUDE.md": "baseline.md", ".pi/agent/AGENTS.md": "baseline.md",
+  ".claude/keybindings.json": "harnesses/claude/keybindings.json",
+  ".pi/agent/keybindings.json": "harnesses/pi/keybindings.json",
   ".claude/hooks/guard.ts": "harnesses/claude/guard.ts", ".claude/hooks/worktree.ts": "harnesses/claude/worktree.ts",
   ".claude/hooks/review-feedback.ts": "harnesses/claude/review-feedback.ts",
   ".pi/agent/extensions/worktree.ts": "harnesses/pi/worktree.bundle.ts",
@@ -144,6 +147,7 @@ def selected_setting:
       or ($p[0] == "hooks" and (["SessionStart", "PostToolUse"] | index($p[1])) != null and $v == feedback_focus($p[1]))
     else
       $p == ["theme"] and $v == "custom:catppuccin-mocha"
+      or $p == ["tui"] and $v == "fullscreen"
       or $p == ["statusLine", "type"] and $v == "command"
       or $p == ["statusLine", "command"] and $v == "bun ~/.claude/statusline.ts"
       or $p == ["env", "CLAUDE_CODE_PLUGIN_DIRS"] and $v == "~/.claude/plugins/ai-local-lsp"

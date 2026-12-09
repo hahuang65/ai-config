@@ -147,6 +147,8 @@ fn ordinary_catalogue_selects_host_cli_and_completion_resources_only() {
                 path.as_ref(),
                 ".claude/CLAUDE.md"
                     | ".pi/agent/AGENTS.md"
+                    | ".claude/keybindings.json"
+                    | ".pi/agent/keybindings.json"
                     | ".claude/hooks/guard.ts"
                     | ".claude/hooks/worktree.ts"
                     | ".claude/hooks/review-feedback.ts"
