@@ -18,7 +18,11 @@ Reproduce problems with the smallest meaningful case.
 
 ## Smallest complete change
 
-Confirm what the task requires before adding code.
+Implement the behavior agreed with the user and follow existing project requirements.
+Keep the implementation as simple and concise as possible without making it harder to understand.
+Reuse code with equivalent behavior rather than duplicating it.
+Do not add branches, fallbacks, or other handling solely for hypothetical edge cases.
+If evidence reveals an important case beyond the agreed scope, confirm the required behavior with the user before adding it.
 Inspect affected callers, tests, fixtures, configuration, and exports.
 Prefer the first suitable option:
 

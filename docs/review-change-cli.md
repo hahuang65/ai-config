@@ -33,6 +33,10 @@ The existing `review local`, `review range X..Y`, and `review pr URL` forms rema
 Use an absolute `--repo DIR` and explicit engine in agent workflows, and `--json` for the stable receipt without opening a browser.
 `--path` limits evidence to a literal relative file or directory, never a glob.
 The Rust command freezes eligible source evidence, rejects modified or missing evidence, then invokes a restricted reviewer that cannot edit, run source code, or publish.
+Outside pull-request reviews, the reviewer is instructed to report only observed failures or concrete divergences from intended behavior.
+This is reviewer guidance, not a restriction enforced by the CLI.
+The reviewer can establish a divergence from a decisive source trace or supplied results, but cannot reproduce it by running the code.
+Pull-request reviews can still include change-scoped refactoring and reuse suggestions.
 Snapshots have no fixed file-count or content-size cap.
 Privacy exclusions, independent command-output bounds, and process timeouts still apply.
 Pi uses an ephemeral isolated profile with no ordinary extensions, skills, or project context and a link to existing authentication when present; Claude review is independently available with `--engine claude`.

@@ -32,6 +32,14 @@ test("change reviewer discovery advertises consultation and the required review 
   expect(role).toContain("Otherwise, use the caller's task scope and source paths for consultation");
 });
 
+test("the shared reviewer requires demonstrated implementation defects without changing PR review guidance", () => {
+  const role = readFileSync(join(agents, "change-reviewer.md"), "utf8");
+  expect(role).toContain("only when `scope.pull_request` in the launcher-generated `scope.json` is non-null.");
+  expect(role).toContain("Report only observed failures or concrete divergences from intended behavior.");
+  expect(role).toContain("Do not report unconfirmed scenarios or optional refactoring and reuse suggestions in implementation reviews.");
+  expect(role).toContain("For pull-request reviews, also look for behavior-preserving simplification");
+});
+
 test("database consultation requests task scope and sources without requiring snapshot artifacts", () => {
   const role = readFileSync(join(agents, "database-reviewer.md"), "utf8");
   const description = role.match(/^description: (.+)$/m)?.[1] ?? "";

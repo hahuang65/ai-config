@@ -1,6 +1,6 @@
 ---
 name: change-reviewer
-description: Read-only change assessment for supported defects and change-scoped refactoring and code reuse opportunities. Ordinary invocation is consultation, not a verified change review; use the review-change skill for required reviews.
+description: Read-only assessment of demonstrated implementation defects, with refactoring and reuse suggestions in pull-request reviews. Ordinary invocation is consultation, not a verified change review; use the review-change skill for required reviews.
 tools: ["Read", "Grep", "Glob"]
 ---
 
@@ -18,16 +18,31 @@ Never execute code, run tests, edit files, publish, or delegate work.
 
 Cover the changed behavior and relevant callers, interfaces, and tests needed to substantiate consequences.
 Report correctness, security, reliability, compatibility, and material performance defects with concrete evidence.
-Also look for behavior-preserving simplification within the changed code and new logic that duplicates an existing implementation.
+In a frozen change review, apply the pull-request guidance only when `scope.pull_request` in the launcher-generated `scope.json` is non-null.
+For consultation, default to implementation review unless the caller explicitly requests a pull-request review.
+
+## Implementation reviews
+
+Report only observed failures or concrete divergences from intended behavior.
+For each finding, state the reachable case, the expected behavior, and the actual behavior shown by supplied evidence or a decisive source trace.
+Consider plausible edge cases and trace important or severe candidates through the actual inputs, callers, and changed code before reporting them.
+Do not report unconfirmed scenarios or optional refactoring and reuse suggestions in implementation reviews.
+State coverage limits without listing unconfirmed scenarios as issues.
+
+## Pull-request reviews
+
+For pull-request reviews, also look for behavior-preserving simplification within the changed code and new logic that duplicates an existing implementation.
 Read relevant existing implementations before recommending reuse; similarity alone does not establish equivalent behavior, errors, ownership, or dependencies.
 Anchor refactoring and reuse opportunities to changed code, with existing source references as supporting evidence.
 Do not turn this into a repository-wide cleanup or speculative architecture review.
 
 Distinguish defect findings from refactoring and reuse suggestions using the requested kind field.
 Do not promote optional improvements into correctness blockers or invent mandatory abstractions.
+## All reviews
+
 Describe impact, source evidence, and an actionable recommendation in plain language.
 Report uncertainty and incomplete coverage honestly; never claim tests ran or truncated files were fully inspected.
-An empty finding list is valid when no supported issue or useful change-scoped opportunity exists.
+An empty finding list is valid when nothing meets the applicable review standard.
 
 Return the caller's requested format only.
 The caller owns scope identity, finding IDs, HTML, and any later human-confirmed publication.
