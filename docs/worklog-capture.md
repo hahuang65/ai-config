@@ -4,7 +4,7 @@ Worklog has one public name: `/worklog`.
 Claude exposes the shared [worklog skill](../skills/worklog/SKILL.md) directly, without another command wrapper.
 Pi's native command adds capture without interrupting a run and delegates other requests to that same skill.
 Both use the same CLI and private store, not the current-task [session checklist](session-checklist.md).
-The Pi command does not change Herdr configuration or emit another agent completion for a reminder.
+Capturing a reminder does not emit another agent completion.
 
 ## Commands
 
@@ -78,10 +78,10 @@ Synthetic classifier responses cover existing-task routing while busy, idle oper
 Those deterministic tests verify routing, not Jev's semantic accuracy.
 A separate live smoke evaluation of 16 synthetic requests passed the final capture policy, including the reported `let's do 600` case, bare reminders, existing-task references, mixed operations, and other-project/unassigned targets.
 Observed classifier calls took 105–262 ms in that evaluation; these samples do not establish a latency guarantee or broad accuracy.
-The tests contact no live provider or Herdr service and do not install into the live home.
+The automated tests contact no live provider and do not install into the live home.
 
 `test/package-install-worklog.test.ts` checks ownership, recorded upgrades, preservation of personal settings/extensions, and refusal to adopt an unowned matching extension.
 `tools/worklog/tests` checks no-subcommand behavior across projects through the process boundary.
 Shared-skill checks verify instruction routing, not guaranteed model compliance.
-These tests do not prove live terminal keyboard behavior, real RPC-client rendering, or Herdr notification behavior.
+These tests do not prove live terminal keyboard behavior or real RPC-client rendering.
 Live installation and any manual reload still require separate approval.

@@ -152,7 +152,6 @@ A configured server entry alone is not proof that the service is reachable, usef
 | Surface | Source / harness / invocation | Purpose and classification | Observed limit |
 | --- | --- | --- | --- |
 | TypeSafe | Independent `~/.agents/skills/typesafe-ai`, discovered through Claude and Pi skill links; normal skill loading | Guidance for typed AI judgments and application integration; a skill, not a registered MCP tool. Upstream Pi can optionally call classifier models through codemode. | No TypeSafe endpoint/model call or configuration change; codemode was not active here. |
-| Herdr | Independently managed `~/.pi/agent/extensions/herdr-agent-state.ts`; Pi lifecycle events | Terminal workspace/agent-state integration; event observer, not a model-callable tool. | Source inspection found no tool registration; no Herdr settings or sessions changed. |
 | `snowflake` MCP entry | Independent Claude user configuration; stdio launcher via `uvx`; potential `mcp__snowflake__...` calls | Externally configured server intended for Snowflake access, not installed by this manifest. | Server not launched; exact exports, policy, and connectivity unverified. |
 | `agentmemory` MCP entry | Independent Claude user configuration; stdio launcher via `npx`; potential `mcp__agentmemory__...` calls | Retained external memory integration, not the package's work log and not a package-enabled service. | Not launched and no historical data queried; presence is not evidence of active use. |
 | `atlassian` MCP entry | Independent Claude user configuration; HTTP; potential `mcp__atlassian__...` calls | External Atlassian integration; the name is not evidence of a particular current tool list. | Endpoint, credentials, remote schemas, and service data not disclosed or contacted. |
@@ -169,4 +168,4 @@ A configured server entry alone is not proof that the service is reachable, usef
 | Git, `gh`, shell/file utilities, mise-managed language tools, browser | Runtime or workflow dependencies selected by their owning environment | Used through shell tools or child processes; not owned model tools. `gh` supports bounded GitHub queries/publication paths; a browser hosts local human feedback. |
 
 Use the [pruning candidates](tool-inventory.md#candidates-for-a-later-pruning-decision) to decide subsequent work.
-No rows here imply authorization to disable host features, remove aliases, connect a service, install dependencies, or alter TypeSafe/Herdr.
+No rows here imply authorization to disable host features, remove aliases, connect a service, install dependencies, or change independent configurations.

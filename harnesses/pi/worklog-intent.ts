@@ -24,7 +24,7 @@ export async function isReminder(ctx: ExtensionContext, request: string, signal:
             operation: "Operate on Worklog records: list/inspect/history/help, start/resume/complete/abandon/correct/progress, " +
               "deduplicate, refer to an existing task ID, explicitly begin implementation NOW, or assign another project/unassigned. " +
               "Even future work about an identified existing task needs the skill's task context rather than automatic capture. " +
-              "Examples: let's do 600; complete 600; add tests for task 42 later; show open work; Add a reminder to Herdr. " +
+              "Examples: let's do 600; complete 600; add tests for task 42 later; show open work; Add a reminder to the docs project. " +
               "An engineering imperative like Fix shell quoting alone is a reminder title, not a request to start work now.",
             uncertain: "Ambiguous, mixed requests, unrelated text, or insufficient context to identify one new current-project reminder.",
           },

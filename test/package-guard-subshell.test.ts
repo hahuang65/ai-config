@@ -27,9 +27,8 @@ async function expectDecision(command: string, blocked: boolean, cwd = project) 
 }
 
 test("both native guards permit a workspace probe in a subshell before Git status checks", async () => {
-  const runtime = `${home}/.config/herdr-app/project-workflow-runtime`;
-  const python = `${home}/.local/share/mise/installs/python/3.11.16/bin/python3.11`;
-  await expectDecision(`(cd ${runtime} && ${python} -m scripts.bernstein workspaces --home ${home}/.config/herdr-app --expected-core-id 40c6315b708b0a66b18751bff1c5d5e5) && for p in attachment-classifier app-auth app-gateway; do d=${home}/Projects/a5/$p; git -C "$d" status --short --branch; git -C "$d" log -1 --format='%h %s'; done`, false);
+  const runtime = `${home}/.local/share/workspace-tools`;
+  await expectDecision(`(cd ${runtime} && /usr/bin/python3 -m scripts.workspace_probe workspaces --home ${home}/.config/workspace-tools --format json) && for p in docs web api; do d=${home}/projects/$p; git -C "$d" status --short --branch; git -C "$d" log -1 --format='%h %s'; done`, false);
 });
 
 test("both native guards inspect safe redirected and nested subshells without changing the parent directory", async () => {

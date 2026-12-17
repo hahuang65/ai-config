@@ -276,7 +276,7 @@ These suite references identify checks to run, not a claim that every future env
 | Language catalogue and clients | `test/package-claude-lsp.test.ts`, `test/package-pi-lsp.test.ts`, `test/package-pi-lsp-transport.test.ts`, native discovery | Provisioned real servers, identical diagnostics, or Windows process-tree cleanup. |
 | Restricted review and diagnostics | `test/reviewer-runtime.test.ts`, `test/package-claude-reviewer.test.ts`, `tools/evaluation/tests/runners.rs`, `tools/evaluation/tests/change.rs` | Reviewer execution of project checks or automatic clean results after a runner failure. |
 | Artifact decisions, feedback and publication | `tools/artifact-review/tests`, `tools/evaluation/tests/feedback_response.rs`, native feedback runtime tests, serial bounded browser suite | Same-user tamper resistance, automatic publication authority, closed-client wake-up, or live-provider eligibility. |
-| Worklog | `tools/worklog/tests`, `test/package-pi-worklog.test.ts`, `test/package-install-worklog.test.ts` | Scheduling, long-term backlog semantics, old-store migration, live terminal/RPC rendering, or Herdr notification behavior. |
+| Worklog | `tools/worklog/tests`, `test/package-pi-worklog.test.ts`, `test/package-install-worklog.test.ts` | Scheduling, long-term backlog semantics, old-store migration, or live terminal/RPC rendering. |
 | Inventory completeness | `test/package-tool-inventory.test.ts`, `test/package-harness-contracts.test.ts` | Semantic correctness of every statement; human source review remains necessary. |
 
 Known source discrepancies remain explicit rather than being repaired by inventory work:

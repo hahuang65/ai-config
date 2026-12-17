@@ -126,7 +126,7 @@ function truncateFragmentToWidth(text, maxWidth) {
   if (!hasAnsi && !hasTabs) {
     let result2 = "";
     let width2 = 0;
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const w = graphemeWidth(segment);
       if (width2 + w > maxWidth) {
         break;
@@ -168,7 +168,7 @@ function truncateFragmentToWidth(text, maxWidth) {
       }
       end++;
     }
-    for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+    for (const segment of graphemesOf(text.slice(i, end))) {
       const w = graphemeWidth(segment);
       if (width + w > maxWidth) {
         return { text: result, width };
@@ -195,6 +195,48 @@ function finalizeTruncatedResult(prefix, prefixWidth, ellipsis, ellipsisWidth, m
     result = `${prefix}${hyperlinkClose}${reset}`;
   }
   return pad ? result + " ".repeat(Math.max(0, maxWidth - visibleWidth)) : result;
+}
+function isStandaloneGraphemeUnit(code) {
+  if (code >= 32 && code <= 126)
+    return true;
+  if (code >= 160 && code <= 767)
+    return code !== 173;
+  if (code >= 880 && code <= 1327)
+    return code < 1155 || code > 1161;
+  if (code >= 8208 && code <= 11263) {
+    return !(code >= 8232 && code <= 8238) && !(code >= 8288 && code <= 8303) && !(code >= 8400 && code <= 8447);
+  }
+  return code >= 12352 && code <= 12438 || code >= 12448 && code <= 12543 || code >= 19968 && code <= 40959 || code >= 65281 && code <= 65376;
+}
+function isStandaloneGraphemeRun(text) {
+  for (let i = 0;i < text.length; i++) {
+    if (!isStandaloneGraphemeUnit(text.charCodeAt(i)))
+      return false;
+  }
+  return true;
+}
+function* segmentGraphemes(text) {
+  const standalone = (index) => index < 0 || index >= text.length || isStandaloneGraphemeUnit(text.charCodeAt(index));
+  let complexStart = -1;
+  for (let i = 0;i < text.length; i++) {
+    if (standalone(i) && standalone(i - 1) && standalone(i + 1)) {
+      if (complexStart >= 0) {
+        for (const { segment } of graphemeSegmenter.segment(text.slice(complexStart, i)))
+          yield segment;
+        complexStart = -1;
+      }
+      yield text[i];
+    } else if (complexStart < 0) {
+      complexStart = i;
+    }
+  }
+  if (complexStart >= 0) {
+    for (const { segment } of graphemeSegmenter.segment(text.slice(complexStart)))
+      yield segment;
+  }
+}
+function graphemesOf(text) {
+  return isStandaloneGraphemeRun(text) ? text : segmentGraphemes(text);
 }
 var singleUnitWidths = new Map;
 function graphemeWidth(segment) {
@@ -255,9 +297,9 @@ function visibleWidth(str) {
   if (str.length === 0) {
     return 0;
   }
-  const asciiWidth = asciiVisibleWidth(str);
-  if (asciiWidth !== -1) {
-    return asciiWidth;
+  const simpleWidth = simpleVisibleWidth(str);
+  if (simpleWidth !== -1) {
+    return simpleWidth;
   }
   const cached = widthCache.get(str);
   if (cached !== undefined) {
@@ -285,7 +327,7 @@ function visibleWidth(str) {
     clean = stripped + clean.slice(copyFrom);
   }
   let width = 0;
-  for (const { segment } of graphemeSegmenter.segment(clean)) {
+  for (const segment of graphemesOf(clean)) {
     width += graphemeWidth(segment);
   }
   if (widthCache.size >= WIDTH_CACHE_SIZE) {
@@ -317,12 +359,12 @@ function extractAnsiCode(str, pos) {
   const length = ansiCodeLength(str, pos);
   return length > 0 ? { code: str.substring(pos, pos + length), length } : null;
 }
-function asciiVisibleWidth(str) {
+function simpleVisibleWidth(str) {
   let width = 0;
   let i = 0;
   while (i < str.length) {
     const code = str.charCodeAt(i);
-    if (code >= 32 && code <= 126) {
+    if (code >= 32 && code <= 126 || code >= 9472 && code <= 9631) {
       width++;
       i++;
     } else if (code === 9) {
@@ -632,7 +674,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad = false) {
   const hasAnsi = text.includes("\x1B");
   const hasTabs = text.includes("\t");
   if (!hasAnsi && !hasTabs) {
-    for (const { segment } of graphemeSegmenter.segment(text)) {
+    for (const segment of graphemesOf(text)) {
       const width = graphemeWidth(segment);
       if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
         result += segment;
@@ -684,7 +726,7 @@ function truncateToWidth(text, maxWidth, ellipsis = "...", pad = false) {
         }
         end++;
       }
-      for (const { segment } of graphemeSegmenter.segment(text.slice(i, end))) {
+      for (const segment of graphemesOf(text.slice(i, end))) {
         const width = graphemeWidth(segment);
         if (keepContiguousPrefix && keptWidth + width <= targetWidth) {
           if (pendingAnsi) {

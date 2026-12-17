@@ -98,7 +98,7 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
 - `package-pi-questions.test.ts` loads the manifest-linked clarification bundle with the installed Node/Pi loader and controlled native TUI/RPC dialog responses.
   It checks source-to-bundle parity, bounded schemas, choice and free-text answers, cancellation/abort, hidden headless behavior, private UI failures, invalid responses, and terminal-control neutralization.
   Its seven-process schema case composes the whole-case watchdog from the unchanged 15-second child deadlines plus one child-sized cleanup margin.
-  Shared event-bus checks also cover balanced Herdr waiting/clear events around terminal dialogs, continuous custom-input waits, failure cleanup, RPC/headless/already-aborted exclusions, and operation without the independent observer.
+  It verifies that the tool publishes no events on Pi's shared extension bus.
   `package-install-pi-questions.test.ts` checks recorded resource upgrades, personal-settings/extension preservation, and refusal to adopt an unowned matching bundle.
   Shared-skill tests check useful clarification guidance without extra approval gates or coaching takeover.
   These checks do not establish live installation, actual keyboard interaction, or RPC client transport/rendering.
@@ -118,7 +118,7 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
   It checks one model request/completion, unchanged session entries, no abort or queued prompts, literal shell text, RPC, UI failure, invalid input, missing executable, empty queries, and headless rejection.
   `package-install-worklog.test.ts` checks recorded upgrades, ownership refusals, and preservation of personal settings/extensions.
   Skill-name upgrades replace both recorded `work-log` links with `worklog`, preserve private Worklog data and unowned old skills, refuse new-name conflicts before removing old links, and restore old links and records after an injected transaction failure.
-  These checks do not prove live terminal interaction, RPC-client rendering, or Herdr notification behavior.
+  These checks do not prove live terminal interaction or RPC-client rendering.
 - `package-tool-inventory.test.ts` checks catalogue coverage for manifest CLI aliases, the current Rust executable source layout, literal Pi tool registrations, and bare Claude tool denials.
   It does not contact MCP servers or assert that a documented host tool is active in every session.
 - `package-claude-worktree-runtime.test.ts` also checks Worklog's `finish` alias and literal UTF-8 note/progress file input in a no-custom-hook native worktree session, with shell-completion and cross-worktree Git denials retained.

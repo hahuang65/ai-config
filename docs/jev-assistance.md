@@ -3,7 +3,6 @@
 Jev supplies numeric review hints and additional scope objections.
 It does not generate reviews, decide findings, or grant permission.
 Both features are off by default and use pinned `typesafe/jev-1.14.0` through the existing Pi classifier and authentication APIs.
-Herdr configuration is not involved.
 
 ## Review assistance
 
