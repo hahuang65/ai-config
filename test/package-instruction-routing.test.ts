@@ -158,26 +158,17 @@ test("both installed bootstraps load one STE-inspired rule for every prose surfa
   });
 });
 
-test("installed code and worklog skills return from checkpoints to the shared continuation policy", () => {
+test("Worklog checkpoints return to the shared continuation policy", () => {
   withInstalledInstructions((home, source) => {
     for (const harness of harnesses) {
-      for (const skill of ["code", "worklog"]) {
-        const entry = realpathSync(join(home, harness, "skills", skill, "SKILL.md"));
-        const caller = readFileSync(entry, "utf8");
-        const reference = caller.match(/\[continuation policy\]\(([^)#]+)#keep-work-moving\)/);
-        expect(reference).not.toBeNull();
-        const policyPath = resolve(dirname(entry), reference![1]);
-        expect(policyPath).toBe(realpathSync(join(source, "baseline.md")));
-        expect(readFileSync(policyPath, "utf8")).toContain("## Keep work moving");
-        expect(caller).toContain("next authorized step");
-        expect(caller).not.toContain("## Keep work moving");
-      }
-      const worklog = readFileSync(join(home, harness, "skills/worklog/SKILL.md"), "utf8");
-      expect(worklog).toContain("A logging failure does not block otherwise authorized work");
-      expect(worklog).toContain("Never start it automatically");
-      const code = readFileSync(join(home, harness, "skills/code/SKILL.md"), "utf8");
-      expect(code).toContain("Do not stage, commit, push, merge, or publish by implication");
-      expect(code).toContain("rejected and undecided findings are not repair scope");
+      const entry = realpathSync(join(home, harness, "skills/worklog/SKILL.md"));
+      const caller = readFileSync(entry, "utf8");
+      const reference = caller.match(/\[continuation policy\]\(([^)#]+)#keep-work-moving\)/);
+      expect(reference).not.toBeNull();
+      expect(resolve(dirname(entry), reference![1])).toBe(realpathSync(join(source, "baseline.md")));
+      expect(caller).toContain("A logging failure does not block otherwise authorized work");
+      expect(caller).toContain("Never start a listed task automatically");
+      expect(caller).toContain("next authorized step");
     }
   });
 });
@@ -199,9 +190,8 @@ test("installed change-review skills load one source-owned local and PR interact
       }
       expect(caller).not.toContain("finding_review.report_digest");
       expect(caller).not.toContain("finding_review.needs_review");
-      expect(caller).toContain("coach mode");
       expect(caller).toContain("Never rewrite the retained report");
-      expect(caller).toContain("Do not repair PR findings in this workflow");
+      expect(caller).toContain("PR reports never authorize repairs");
       for (const requirement of ["publication_only", "PR reports never authorize repairs", "one Publish button below the document",
         "verbatim", "There is no separate Preview step", "edit publication drafts"]) {
         expect(protocol).toContain(requirement);
@@ -229,15 +219,13 @@ test("document writing shares the same rule without replacing context and decisi
   });
 });
 
-test("installed domain-modeling skills use the bootstrap-owned documentation conventions", () => {
+test("installed Grill uses the shared documentation conventions", () => {
   withInstalledInstructions((home, source) => {
     for (const [harness, bootstrap] of [[".claude", "CLAUDE.md"], [".pi/agent", "AGENTS.md"]]) {
-      const caller = readFileSync(join(home, harness, "skills/model-domain/SKILL.md"), "utf8");
-      expect(caller).toContain("absolute global instruction symlink target");
-      const reference = caller.match(/Read `(rules\/documentation\.md)`/);
-      expect(reference).not.toBeNull();
+      const caller = readFileSync(join(home, harness, "skills/grill/SKILL.md"), "utf8");
+      expect(caller).toContain("Read `documentation.md` from the shared rule directory");
       const owner = dirname(realpathSync(join(home, harness, bootstrap)));
-      const rulePath = resolve(owner, reference![1]);
+      const rulePath = resolve(owner, "rules/documentation.md");
       expect(rulePath).toBe(realpathSync(join(source, "rules/documentation.md")));
       const rule = readFileSync(rulePath, "utf8");
       for (const requirement of ["not a task log, specification, or copy of the source code",
@@ -247,22 +235,17 @@ test("installed domain-modeling skills use the bootstrap-owned documentation con
       }
       expect(caller).not.toContain("Include the problem, decision, alternatives");
       expect(caller).not.toContain("Use `CONTEXT-MAP.md` only when");
-      expect(caller).toContain("preserve the history of superseded decisions");
-      expect(caller).toContain("Do not invent decisions");
+      expect(caller).toContain("Distinguish current behavior from proposed behavior");
     }
   });
 });
 
-test("package overview routes readers to the complete native transition contract", () => {
+test("package overview routes readers to optional portable handoffs", () => {
   const overview = readFileSync(join(root, "README.md"), "utf8");
-  const reference = overview.match(/\[Native task adapters\]\(([^)]+)\)/);
+  const reference = overview.match(/\[worktree navigation and handoff\]\(([^)]+)\)/);
   expect(reference).not.toBeNull();
   const contract = readFileSync(resolve(root, reference![1]), "utf8");
-  for (const requirement of ["## Shared continuation contract", "## Pi", "## Claude Code",
-    "`/wt leave`", "`/wt clean TASK`", "not exclusive ownership", "cannot invoke `/resume`",
-    "actual host directory", "never force the branch deletion"]) {
+  for (const requirement of ["WT manages Git checkouts, not sessions", "handoff", "pickup", "`wt clean TASK`", "`wt abandon TASK`"]) {
     expect(contract).toContain(requirement);
   }
-  expect(overview).toContain("interactive `/resume` still requires a subsequent `continue`");
-  expect(overview).toContain("does not move a running conversation");
 });

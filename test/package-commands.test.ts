@@ -1,68 +1,49 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import manifest from "../manifest.json";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("explicit deliver and rebase prompts are shared by Claude and Pi without Orchard", () => {
-  const manifest = JSON.parse(readFileSync(`${root}/manifest.json`, "utf8"));
+test("the shared deliver and rebase commands handle conflicts without an implicit push", () => {
   for (const name of ["deliver", "rebase"]) {
-    const source = `commands/${name}.md`;
+    const target = `commands/${name}.md`;
     for (const destination of [`.claude/commands/${name}.md`, `.pi/agent/prompts/${name}.md`]) {
-      expect(manifest.links).toContainEqual({ destination, target: source });
+      expect(manifest.links).toContainEqual({ destination, target });
     }
-    const text = readFileSync(`${root}/${source}`, "utf8");
-    expect(text).toContain("resolve-conflicts");
-    expect(text).not.toMatch(/orchard|~\/.dotfiles\/ai/i);
-    expect(text).toMatch(/never push/i);
+    const instructions = read(target);
+    expect(instructions).toContain("resolve-conflicts");
+    expect(instructions).not.toMatch(/orchard|~\/.dotfiles\/ai/i);
+    expect(instructions).toMatch(/never (?:push|authorizes pushing)/i);
   }
-  expect(readFileSync(`${root}/commands/deliver.md`, "utf8"))
-    .toContain("git merge --ff-only");
 });
 
-test("delivery preserves integration guards and permits a needed authorized review", () => {
-  const instructions = readFileSync(`${root}/commands/deliver.md`, "utf8");
-  expect(instructions).toContain("stop before integration if required checks fail or remain incomplete");
-  expect(instructions).toContain("git merge --ff-only");
-  expect(instructions).toContain("prove its tip equals the verified tip");
-  expect(instructions).not.toContain("Do not start a provider review during delivery");
-  expect(instructions).toContain("Use `review-change` for a needed authorized review");
-  expect(instructions).toContain("Do not repeat a current review of the same source and intent");
-  expect(instructions).not.toContain("reviewed feature tip");
-  expect(instructions).toContain("wt clean TASK --check --json");
-  expect(instructions).toContain("Verify its actual directory, repository, and integration branch before removing anything");
-  expect(instructions).toContain("Then run `wt clean TASK --json` from primary");
-  expect(instructions).toContain("PR preparation is not integration and does not authorize cleanup");
+test("delivery routes an active rebase before considering a new commit", () => {
+  const delivery = read("commands/deliver.md");
+  const check = delivery.indexOf("Inspect the selected checkout for an active Git operation");
+  const resolution = delivery.indexOf("use `resolve-conflicts` before considering a new commit");
+  const commit = delivery.indexOf("invoke `commit`");
+  expect(check).toBeGreaterThan(-1);
+  expect(resolution).toBeGreaterThan(check);
+  expect(commit).toBeGreaterThan(resolution);
+  expect(delivery).toContain("Stop for any other active or uncertain Git operation");
 });
 
-test("delivery reuses commit checks only for the unchanged verified revision", () => {
-  const instructions = readFileSync(`${root}/commands/deliver.md`, "utf8");
-  expect(instructions).toContain("Commits always run the required project checks");
-  expect(instructions).toContain("Do not repeat successful commit checks for the unchanged verified revision");
-  expect(instructions).toContain("A real rebase invalidates prior verification");
-  expect(instructions).toContain("after rebase and before integration");
-  expect(instructions).toContain("Missing or uncertain verification is not reusable");
+test("delivery preserves verification, fast-forward and cleanup boundaries", () => {
+  const delivery = read("commands/deliver.md");
+  for (const line of ["Stop before integration if required checks or review fail or remain incomplete",
+    "git merge --ff-only", "resulting tip equals it", "Use `review-change` for a needed authorized review",
+    "Reuse current review evidence for unchanged source and intent", "`wt clean TASK` from outside the task checkout",
+    "PR preparation is not integration and does not authorize cleanup", "Do not bypass commit hooks"]) expect(delivery).toContain(line);
 });
 
-test("rebase asks for a separate provider review only when needed authorization is missing", () => {
-  const instructions = readFileSync(`${root}/commands/rebase.md`, "utf8");
-  expect(instructions).toContain("not implicit in this rebase");
-  expect(instructions).toContain("only when it is not already explicitly authorized for this scope");
-  expect(instructions).toContain("report an incomplete review honestly");
-  expect(instructions).toContain("Never push, delete a branch, integrate, or clean a worktree here");
-});
-
-test("a no-op rebase does not discard exact current verification", () => {
-  const instructions = readFileSync(`${root}/commands/rebase.md`, "utf8");
-  expect(instructions).toContain("A no-op rebase preserves exact current verification");
-  expect(instructions).toContain("A changed tip requires fresh checks after rebase and before integration");
-});
-
-test("installed package README describes checked delivery and separate review", () => {
-  const readme = readFileSync(`${root}/README.md`, "utf8");
-  expect(readme).toContain("## Installed package");
-  expect(readme).toContain("The installed package provides:");
-  expect(readme).toContain("Local delivery requires project checks and a verified fast-forward");
-  expect(readme).toContain("provider review is a separate, explicitly requested workflow");
-  expect(readme).not.toContain("reviewed task");
+test("rebase and delivery reuse checks for unchanged inputs rather than unchanged commit IDs only", () => {
+  const delivery = read("commands/deliver.md");
+  expect(delivery).toContain("tested files and other relevant inputs are unchanged");
+  expect(delivery).toContain("A rewritten commit ID alone does not invalidate source-only checks");
+  expect(delivery).toContain("Verify a different rebased tree before integration");
+  const rebase = read("commands/rebase.md");
+  expect(rebase).toContain("Reuse checks for the tested file tree when their inputs are unchanged");
+  expect(rebase).toContain("Verify a different file tree before integration");
+  expect(rebase).toContain("A real-provider `review-change` is a separate workflow");
+  expect(rebase).toContain("Never push, delete a branch, integrate, or clean a worktree here");
 });

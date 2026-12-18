@@ -1,4 +1,4 @@
-// Curated read-only delegation. The pinned package remains the execution engine.
+// Foreground task delegation through the existing guarded engine.
 import type { ExtensionAPI, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { realpathSync } from "node:fs";
@@ -33,11 +33,9 @@ function proxyApi(pi: ExtensionAPI, capture: (tool: ToolDefinition) => void) {
 
 function registerFloor(runtime: Awaited<ReturnType<typeof loadRuntime>>, sessionId: string) {
   const required = runtime.required({ sessionId, requireForAllRunners: true,
-    extensions: ["guard-policies", "worktree", "review-feedback"].map(id => ({
-      id, path: join(source, "harnesses/pi", `${id}.bundle.ts`),
-    })) });
+    extensions: [{ id: "guard-policies", path: join(source, "harnesses/pi/guard-policies.bundle.ts") }] });
   try {
-    const ceiling = runtime.ceiling({ sessionId, source: "ai-config-read-only-specialists",
+    const ceiling = runtime.ceiling({ sessionId, source: "ai-config-delegation",
       ceiling: { allowedAgents: roles.map(runtimeName), allowedTools: tools } });
     return [required, ceiling];
   } catch (error) { required.dispose(); throw error; }
@@ -70,8 +68,8 @@ export default async function specialists(pi: ExtensionAPI) {
     readySession = sessionId;
   });
   pi.on("session_shutdown", () => { disposeFloor(); for (const profile of profiles) profile.dispose(); });
-  pi.registerTool({ name: "subagent", label: "Read-only specialist", exposure: "model-only", executionMode: "sequential", parameters,
-    description: "Consult an approved read-only specialist with inherited instructions. No writing, shell execution, nested delegation, background work, or managed worktrees. This does not replace restricted change review or grant action authority.",
+  pi.registerTool({ name: "subagent", label: "Delegate a task", exposure: "model-only", executionMode: "sequential", parameters,
+    description: "Delegate in a fresh foreground session. Specialists are read-only. Use worker for authorized edits and focused checks in the current checkout; let it be the only writer while running. No nested delegation or background work. This does not grant action authority or replace restricted change review.",
     async execute(id, input, signal, update, ctx) {
       validate(input);
       if (!readySession || readySession !== ctx.sessionManager.getSessionId()) throw Error("Specialist guard floor is not ready for this session");

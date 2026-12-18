@@ -123,7 +123,7 @@ for (const name of instructions) {
       const target = readlinkSync(link);
       expect(isAbsolute(target)).toBe(true);
       const worktreeSkill = resolve(dirname(target), "skills/worktree/SKILL.md");
-      expect(readFileSync(worktreeSkill, "utf8")).toContain("Before the first repository write");
+      expect(readFileSync(worktreeSkill, "utf8")).toContain("Verify the destination before edits");
       const rules = resolve(dirname(target), "rules");
       expect(rules.startsWith(process.cwd())).toBe(false);
       for (const rule of ruleNames) {

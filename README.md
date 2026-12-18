@@ -26,16 +26,8 @@ The installed package provides:
 - Claude's feature-disable settings and a [shared language-server catalogue](docs/language-servers.md) for Python, Ruby, Lua, Go, Shell, Terraform, TypeScript/JavaScript, and Rust.
   Claude consumes a generated language-server-only plugin; Pi provides an on-demand `lsp` tool for navigation and diagnostics.
   Server tools are declared in `mise.toml` and provisioned explicitly, never by the harness adapters.
-- An owned Pi `ask_user_question` tool for one choice or free-text clarification, using native TUI/RPC dialogs and explicit cancellation/unavailability.
-  Shared skills use it only when useful and fall back to ordinary chat; see [clarification contracts and limits](docs/clarification.md).
-- A small Pi `todo` tool and `/todos` command for a branch-aware session checklist, with a compact editor panel and RPC/headless fallbacks.
-  Ongoing work appears first, completed steps fold underneath, and a finished checklist hides until a new task replaces it.
-  It tracks the current task, not Worklog reminders or action authority; see [session checklist contracts](docs/session-checklist.md).
-- Pi `/worklog REQUEST` uses the existing Jev connection to distinguish background reminders from other Worklog operations.
-  Clear reminders capture during an active run without steering, aborting, queueing a prompt, or another conversation-model/completion event.
-  Other requests and uncertain classifications go to the `worklog` skill after current work.
-  Claude's shared `worklog` skill exposes `/worklog` directly, without a second command wrapper.
-  Empty `/worklog`, the empty shared `worklog` skill, and bare `wl` list incomplete work across projects; see [Worklog capture contracts](docs/worklog-capture.md).
+- Pi `ask_user_question` for one clarification or a batch of independent choices. Each batch question can be deferred to chat. Use plain chat when the front end cannot show a dialog; see [clarification](docs/clarification.md).
+- Global Worklog tasks grouped by project through [`wl`](tools/worklog/docs/cli.md). Agent working notes and milestone history are opt-in views. There is no harness-specific capture adapter or checklist panel.
 - Optional [Jev review assistance and scope objections](docs/jev-assistance.md), off by default.
   `review-change --jev` shares bounded eligible evidence for reading priorities, focused checklists, and visible finding assessments.
   `AI_JEV_SCOPE=1` adds native scope objections in both harnesses.
@@ -47,10 +39,8 @@ The installed package provides:
 - Curated shared skills under `skills/`; the optional `review-change` skill selects the current harness's independently restricted reviewer.
   Shared [handoff and pickup metadata](skills/handoff/references/format.md) distinguishes discovery from intended implementation projects, so target-repository pickup does not ask again about a known discovery-project difference.
 - Shared specialist roles: API designer, change reviewer, database reviewer, fact checker, and frontend architect.
-  The source adds a guarded Pi `subagent` adapter for the four ordinary read-only roles, backed by pinned pi-subagents 0.83.0 and the installed host SDK.
-  It preserves role bodies, inherited instructions/skills, mandatory guards, and the dedicated restricted review path; see [native specialist contracts](docs/native-specialists.md).
+  The guarded Pi `subagent` interface also offers a writable foreground worker for authorized implementation in the current checkout. It reuses the same engine and keeps restricted review separate; see [native delegation](docs/native-specialists.md).
 - Public `wt`/`worktree`, `wl`/`worklog`, and `review-change` symlinks, plus source-local `review-artifact` and `consult` helpers resolved by their consumers without PATH aliases.
-  Worklog's [`finish` alias and file input](tools/worklog/docs/cli.md#claude-code-worktree-compatibility) avoid native Claude worktree-classifier false positives without disabling isolation.
   Opt-in [Bash directory switching](tools/worktree/README.md#bash-directory-switching), enabled with `source <(wt shell-init bash)`, makes plain `wt enter TASK` and `worktree enter TASK` change the calling shell's directory.
   Plain `wt leave` and `worktree leave` return that shell to the repository's primary checkout without removing the task.
   JSON, help, failures, and other subcommands retain executable behavior; this does not move a running harness session or edit startup files.
@@ -87,7 +77,7 @@ The displays use each harness's supplied usage data, not identical accounting: C
 Claude fits the display to `COLUMNS` (up to 4096) with the existing four-column host margin; it does not read transcripts or restore agentmemory.
 
 TypeSafe and Herdr remain independently configured.
-Worklog data stays in its existing private store; no old Work log history is queried or imported.
+Worklog starts with a new task file. It does not read, import, or delete the old event history.
 Ordinary user and project resources remain discoverable, while restricted reviewers use isolated snapshots.
 Failed change reviews retain [bounded, credential-safe diagnostics](docs/review-change-cli.md#reviewer-failures), not raw provider output or a publishable report.
 The installer changes only recorded owned links and narrow guardrail settings; it preserves unrelated resources, login, models, sessions, and project trust.
@@ -97,24 +87,10 @@ The [ordinary-work continuation policy](baseline.md#keep-work-moving) keeps auth
 Completion, explicit user pauses, required decisions/approvals/manual actions, or forced interruptions are stopping points; a checkpoint does not renew or widen authorization.
 This is shared instruction guidance, not a background restart mechanism or a guarantee of model compliance.
 
-Before a repository edit, use a verified task worktree; `skills/worktree/SKILL.md` describes safe creation, entry, and cleanup with `wt` or `worktree`.
-A direct-checkout exception requires the user's up-front choice to edit one self-contained change on a named task branch.
-Direct-checkout edit approval does not authorize staging or commits.
-Commit authorization is separate and may come later.
-[Native task adapters](docs/worktree-transitions.md) own the entry, resume, return, and cleanup procedures for each harness, including conversation verification and unsupported modes.
-They carry the current conversation into a new task and resume the saved task conversation for an existing one, without converting between harnesses.
-The [shared continuation contract](docs/worktree-transitions.md#shared-continuation-contract) resumes already-requested work once after verified native completion, without new authorization.
-Claude's interactive `/resume` still requires a subsequent `continue` message.
-Creating a worktree through the standalone CLI does not move a running conversation; use the documented native transition.
-This package does not install the former agentmemory or background publication services.
-The commands never push automatically or clean merely because work ends.
-Local delivery requires project checks and a verified fast-forward; provider review is a separate, explicitly requested workflow that may run during delivery when needed and authorized.
-Commits always run required checks; delivery reuses only proven results for an unchanged verified revision and reruns invalidated checks after rebase, before integration.
-Implementation completion can overlap independent checks and restricted review after source-producing builds finish, with bounded processes, separate logs, and a final source-freshness check.
-An explicit local delivery request also includes a native session return to the primary directory and safe worktree cleanup.
-Cleanup also deletes the local task branch with exact-tip ancestry or [synchronized merged-PR proof](tools/worktree/README.md#cleanup-safety), including squash and rebase merges.
-Incomplete transitions retain the worktree, and incomplete branch deletion is reported separately.
-GitHub delivery retains the branch and worktree for a separately authorized PR workflow.
+Worktrees are the default for repository edits. The user can explicitly choose the current checkout, including an allowed integration branch. Editing permission does not authorize staging or commits.
+Use [worktree navigation and handoff](docs/worktree-transitions.md) to open a checkout in any front end. `wt` does not bind or move conversations.
+Local delivery rebases, uses `resolve-conflicts` when necessary, and fast-forwards the verified target. Reuse checks if the tested files and relevant inputs are unchanged. GitHub delivery retains the branch and worktree for a separately authorized PR workflow.
+The commands never push or clean merely because work ends. Leave the task before integrated cleanup. Explicit `wt abandon TASK` discards that worktree and its local branch without requiring a merge.
 Dated historical decision records may describe retired experiments; they are not part of this package.
 
 ## Build and verify
@@ -152,7 +128,7 @@ make lint
 make test
 ```
 
-`make build` creates the Pi guard, status-footer, worktree, LSP, clarification, checklist, specialist, and Worklog bundles, the shared catalogue's Claude plugin projection, and Rust release binaries; it **does not provision tools or install harness resources**.
+`make build` creates the Pi guard, status-footer, LSP, clarification, delegation, and review-feedback bundles, the shared catalogue's Claude plugin projection, and Rust release binaries; it **does not provision tools or install harness resources**.
 Cargo build, test, and lint commands retain `--locked` but may fetch missing dependencies from the network.
 The guard-parser build likewise restores frozen Bun library dependencies with lifecycle scripts disabled and regenerates the local WASM/runtime/license assets in `guard/vendor/`.
 The Pele build bundles its pinned library and license into the artifact helper; only the explicit authoring command starts Node, never the review server.
@@ -175,8 +151,7 @@ The normal `make test` and commit hook still prepare everything themselves; this
 WT parity uses at most four isolated case workers; `WT_TEST_JOBS=1` selects serial execution without changing coverage.
 Ordinary package files run in two isolated Bun worker processes; `PACKAGE_TEST_JOBS=1` runs them serially.
 Installer files run in a separate two-worker stage; `INSTALL_TEST_JOBS=1` runs those workers serially.
-The Pi and native Claude runtime files each run separately with at most two concurrent cases.
-Ordinary package workers, installer workers, and native runtime groups never overlap with one another; browser integration stays serial.
+Ordinary package workers finish before the installer workers begin. Browser integration stays serial.
 
 ## Install
 

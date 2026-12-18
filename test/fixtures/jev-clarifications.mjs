@@ -62,7 +62,8 @@ for (current of scenario.actions) {
       details: { status: "answered", question: "Edit?", answer: { kind: "text", text: "Edit source.ts only." } }, isError: false, timestamp: Date.now() });
     continue;
   }
-  const id = `question-${++index}`, input = current.input ?? { question: "Should I inspect or edit source.ts?" };
+  const id = `question-${++index}`;
+  const input = { questions: [current.input ?? { question: "Should I inspect or edit source.ts?" }] };
   manager.appendMessage({ role: "assistant", content: [{ type: "toolCall", id, name: "ask_user_question", arguments: input }],
     api: "synthetic", provider: "synthetic", model: "synthetic", stopReason: "toolUse", timestamp: Date.now() });
   const denial = await guard("ask_user_question", input);

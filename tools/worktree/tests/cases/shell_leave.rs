@@ -34,7 +34,7 @@ fn leave_needs_no_repository_write_access_or_administrative_files() {
 }
 
 #[test]
-fn leave_does_not_contend_for_a_mutation_lock_but_list_still_does() {
+fn read_only_navigation_does_not_contend_for_the_mutation_lock() {
     use std::os::fd::AsRawFd;
     let shell = Shell::new();
     let lock = fs::File::create(shell.cwd.join(".git/wt-operation.lock")).unwrap();
@@ -50,7 +50,13 @@ fn leave_does_not_contend_for_a_mutation_lock_but_list_still_does() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(output.stderr.is_empty());
-    let blocked = shell.command().args(["list", "--json"]).output().unwrap();
+    let listed = shell.command().args(["list", "--json"]).output().unwrap();
+    assert!(listed.status.success());
+    let blocked = shell
+        .command()
+        .args(["new", "later", "--local", "--json"])
+        .output()
+        .unwrap();
     assert!(!blocked.status.success());
     assert!(String::from_utf8_lossy(&blocked.stderr).contains("Another wt operation"));
 }

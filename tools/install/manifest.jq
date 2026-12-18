@@ -52,8 +52,8 @@ def record:
       and (.path | type) == "array" and (.path | length) > 0 and all(.path[]; text)
       and allowed_setting); "Unsupported managed settings field or value");
 
-def skills: ["3d", "coach", "code", "commit", "grill", "handoff", "mockup", "model-domain", "pickup",
-  "plan", "prototype", "resolve-conflicts", "review-artifact", "review-change", "spec", "visualize", "worklog", "worktree"];
+def skills: ["3d", "commit", "grill", "handoff", "pickup", "resolve-conflicts",
+  "review-artifact", "review-change", "spec", "worklog", "worktree"];
 def agents: ["api-designer", "change-reviewer", "database-reviewer", "fact-checker", "frontend-architect"];
 def public_tools: {
   ".local/bin/wt": "tools/worktree/target/release/wt", ".local/bin/worktree": "tools/worktree/target/release/wt",
@@ -68,9 +68,8 @@ def bootstrap: {
   ".claude/CLAUDE.md": "baseline.md", ".pi/agent/AGENTS.md": "baseline.md",
   ".claude/keybindings.json": "harnesses/claude/keybindings.json",
   ".pi/agent/keybindings.json": "harnesses/pi/keybindings.json",
-  ".claude/hooks/guard.ts": "harnesses/claude/guard.ts", ".claude/hooks/worktree.ts": "harnesses/claude/worktree.ts",
+  ".claude/hooks/guard.ts": "harnesses/claude/guard.ts",
   ".claude/hooks/review-feedback.ts": "harnesses/claude/review-feedback.ts",
-  ".pi/agent/extensions/worktree.ts": "harnesses/pi/worktree.bundle.ts",
   ".pi/agent/extensions/review-feedback.ts": "harnesses/pi/review-feedback.bundle.ts",
   ".claude/statusline.ts": "harnesses/claude/statusline.ts",
   ".claude/themes/catppuccin-mocha.json": "harnesses/claude/themes/catppuccin-mocha.json",
@@ -78,10 +77,8 @@ def bootstrap: {
   ".pi/agent/extensions/status-footer.ts": "harnesses/pi/status-footer.bundle.ts",
   ".pi/agent/extensions/lsp.ts": "harnesses/pi/lsp.bundle.ts",
   ".pi/agent/extensions/ask-user-question.ts": "harnesses/pi/ask-user-question.bundle.ts",
-  ".pi/agent/extensions/todo.ts": "harnesses/pi/todo.bundle.ts",
   ".pi/agent/extensions/specialists.ts": "harnesses/pi/specialists.bundle.ts",
   ".pi/agent/extensions/subagent/config.json": "harnesses/pi/specialists/policy.json",
-  ".pi/agent/extensions/worklog.ts": "harnesses/pi/worklog.bundle.ts",
   ".pi/agent/themes/catppuccin-mocha.json": "harnesses/pi/themes/catppuccin-mocha.json",
   ".claude/plugins/ai-local-lsp": "harnesses/claude/plugins/ai-local-lsp"};
 # Explicit construction avoids any catalogue dependency on a mutable manifest.
@@ -95,9 +92,8 @@ def catalogue:
       | {destination: "\($directory)/\($name).md", target: "commands/\($name).md"}];
 
 def support_files: [
-  "harnesses/worktree-client.ts", "docs/worktree-transitions.md", "harnesses/pi/worktree.ts",
-  "harnesses/review-feedback-client.ts", "harnesses/pi/review-feedback.ts",
-  "harnesses/pi/ask-user-question.ts", "harnesses/pi/scope-clarifications.ts", "harnesses/pi/worklog.ts", "harnesses/pi/todo.ts", "harnesses/pi/checklist/state.ts", "harnesses/pi/checklist/view.ts",
+  "docs/worktree-transitions.md", "harnesses/review-feedback-client.ts", "harnesses/pi/review-feedback.ts",
+  "harnesses/pi/ask-user-question.ts", "harnesses/pi/question-batch.ts", "harnesses/pi/scope-clarifications.ts",
   "harnesses/pi/specialists.ts", "harnesses/pi/specialists/runtime.ts", "harnesses/pi/specialists/policy.json",
   "target/pi-subagents/host.json", "target/pi-subagents/package/package.json", "target/pi-subagents/package/LICENSE",
   "target/pi-subagents/package/bundle/index.js",
@@ -121,10 +117,6 @@ def support_files: [
   + (public_tools | [.[]]) + (bash_completions | [.[]]) + (bash_integration | [.[]]) + private_tools + [skills[] | "skills/\(.)/SKILL.md"]
   + [agents[] | "agents/\(.).md"] + ["commands/deliver.md", "commands/rebase.md"];
 
-def worktree_hook($event):
-  {hooks: [{type: "command", command: "bun ~/.claude/hooks/worktree.ts",
-    timeout: (if $event == "WorktreeCreate" then 120 else 15 end)}]}
-  + (if $event == "PostToolUse" then {matcher: "EnterWorktree|ExitWorktree"} else {} end);
 def feedback_focus($event):
   {hooks: [{type: "command", command: "bun ~/.claude/hooks/review-feedback.ts --focus", timeout: 10}]}
   + (if $event == "PostToolUse" then {matcher: "EnterWorktree|ExitWorktree"} else {} end);
@@ -140,8 +132,6 @@ def selected_setting:
   | if .destination == ".pi/agent/settings.json" then $p == ["theme"] and $v == "catppuccin-mocha"
     elif .mode == "array_entry" then
       $p == ["hooks", "PreToolUse"] or $p[0] == "permissions"
-      or ($p[0] == "hooks" and (["PostToolUse", "WorktreeCreate", "WorktreeRemove"] | index($p[1])) != null
-        and $v == worktree_hook($p[1]))
       or ($p[0] == "hooks" and (feedback_events | index($p[1])) != null and $v == feedback_hook($p[1]))
       or ($p == ["hooks", "Stop"] and $v == feedback_completion)
       or ($p[0] == "hooks" and (["SessionStart", "PostToolUse"] | index($p[1])) != null and $v == feedback_focus($p[1]))
@@ -177,9 +167,6 @@ def native_package($permissions):
   | require(any(.settings[]; .destination == ".claude/settings.json" and .mode == "array_entry"
       and .path == ["hooks", "PreToolUse"] and .value == {hooks: [{type: "command",
         command: "bun ~/.claude/hooks/guard.ts", timeout: 10}]}); "Package lacks the guard hook")
-  | require(all(["PreToolUse", "PostToolUse", "WorktreeCreate", "WorktreeRemove"][]; . as $event
-      | any($package.settings[]; .destination == ".claude/settings.json" and .mode == "array_entry"
-        and .path == ["hooks", $event] and .value == worktree_hook($event))); "Package lacks a task hook")
   | require(all(feedback_events[]; . as $event
       | any($package.settings[]; .destination == ".claude/settings.json" and .mode == "array_entry"
         and .path == ["hooks", $event] and .value == feedback_hook($event))); "Package lacks a feedback hook")

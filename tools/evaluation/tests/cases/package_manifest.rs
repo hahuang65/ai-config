@@ -59,21 +59,14 @@ fn production_manifest_is_relocatable_and_covers_both_complete_harness_catalogue
         .collect();
     for name in [
         "3d",
-        "coach",
-        "code",
         "commit",
         "grill",
         "handoff",
-        "mockup",
-        "model-domain",
         "pickup",
-        "plan",
-        "prototype",
         "resolve-conflicts",
         "review-artifact",
         "review-change",
         "spec",
-        "visualize",
         "worklog",
         "worktree",
     ] {

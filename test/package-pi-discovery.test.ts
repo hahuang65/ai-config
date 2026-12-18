@@ -98,16 +98,16 @@ test("the installed MVP keeps ordinary Pi skills, its guard, and project discove
     expect(discovered.prompts).toContain("rebase");
     expect(discovered.themeErrors).toBe(0);
     expect(discovered.skills).toContain("personal");
-    for (const name of ["3d", "code", "commit", "model-domain", "review-change", "worklog"]) {
+    for (const name of ["3d", "grill", "commit", "spec", "review-change", "worklog"]) {
       expect(discovered.skills).toContain(name);
     }
     expect(discovered.skills).not.toContain("work-log");
     expect(discovered.paths).toContain(join(agentDir, "extensions/guard-policies.ts"));
     expect(discovered.paths).toContain(join(agentDir, "extensions/status-footer.ts"));
-    expect(discovered.paths).toContain(join(agentDir, "extensions/worktree.ts"));
+    expect(discovered.paths).not.toContain(join(agentDir, "extensions/worktree.ts"));
     expect(discovered.paths).toContain(join(agentDir, "extensions/lsp.ts"));
     expect(discovered.paths).toContain(join(agentDir, "extensions/ask-user-question.ts"));
-    expect(discovered.paths).toContain(join(agentDir, "extensions/todo.ts"));
+    expect(discovered.paths).not.toContain(join(agentDir, "extensions/todo.ts"));
     expect(discovered.paths).toContain(join(agentDir, "extensions/specialists.ts"));
     expect(discovered.paths).toContain(join(agentDir, "extensions/review-feedback.ts"));
     for (const name of ["wt", "write-tool-highlights"]) {

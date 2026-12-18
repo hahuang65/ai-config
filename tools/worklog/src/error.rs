@@ -23,7 +23,7 @@ impl Error {
     pub fn corrupt() -> Self {
         Self {
             code: 1,
-            message: "WL history is invalid; preserve the store and restore it from a trusted backup",
+            message: "cannot read tasks.json (invalid or too large); no task data was changed",
         }
     }
 

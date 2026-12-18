@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
-const [sdkPath, root, scenarioFile] = process.argv.slice(2);
+import { pathToFileURL } from "node:url";
+const [sdkPath, root, scenarioFile, aiPath] = process.argv.slice(2);
 const sdk = await import(sdkPath);
 const { Check } = await import(createRequire(sdkPath).resolve("typebox/value"));
 const scenario = JSON.parse(readFileSync(scenarioFile, "utf8"));
@@ -19,12 +20,23 @@ const { extensions, errors } = loader.getExtensions();
 if (errors.length) throw new Error(JSON.stringify(errors));
 const controller = new AbortController();
 const dialogs = [];
+let selectionIndex = 0;
 const ui = {
+  async custom(factory) {
+    let answer;
+    const keys = { "tui.select.up": "up", "tui.select.down": "down", "tui.select.confirm": "enter", "tui.select.cancel": "escape" };
+    const component = factory({ requestRender() {} }, { fg: (_, text) => text },
+      { matches: (key, name) => keys[name] === key }, value => { answer = value; });
+    dialogs.push({ method: "custom", lines: component.render(48) });
+    for (const key of scenario.keys ?? []) component.handleInput(key);
+    component.dispose?.();
+    return answer;
+  },
   async select(title, options, opts) {
     dialogs.push({ method: "select", title, options, hasSignal: opts?.signal === controller.signal });
     if (scenario.abort === "select") controller.abort();
     if (scenario.failure === "select") throw new Error("PRIVATE_UI_FAILURE");
-    return Object.hasOwn(scenario, "selection") ? scenario.selection : options[scenario.choice ?? 0];
+    return Object.hasOwn(scenario, "selection") ? scenario.selection : options[scenario.choices?.[selectionIndex++] ?? scenario.choice ?? 0];
   },
   async input(title, placeholder, opts) {
     dialogs.push({ method: "input", title, hasSignal: opts?.signal === controller.signal });
@@ -46,4 +58,29 @@ if (tool) {
     : { validationError: true };
   if (result.structuredContent && !Check(tool.outputSchema, result.structuredContent)) throw new Error("Invalid output schema");
 }
-console.log(JSON.stringify({ found: !!tool, exposure: tool?.exposure, executionMode: tool?.executionMode, dialogs, publishedEvents, result }));
+async function anthropicSchema() {
+  const { normalizeContext } = await import(aiPath);
+  const { anthropicProvider } = await import(new URL("./providers/anthropic.js", pathToFileURL(aiPath)));
+  const provider = anthropicProvider();
+  const model = { ...provider.getModels()[0], baseUrl: "https://unused.invalid" };
+  let schema;
+  const { name, description, parameters } = tool;
+  const context = normalizeContext({
+    messages: [{ role: "user", content: "Ask me a question.", timestamp: 0 }],
+    tools: [{ name, description, parameters }],
+  });
+  const stream = provider.stream(model, context, {
+    apiKey: "fixture-only",
+    maxRetries: 0,
+    async fetch(_url, request) {
+      const body = JSON.parse(request.body);
+      schema = body.tools.find(entry => entry.name === tool.name)?.input_schema;
+      return Response.json({ type: "error", error: { type: "invalid_request_error", message: "Fixture stops after capturing the request" } }, { status: 400 });
+    },
+  });
+  const response = await stream.result();
+  if (!schema) throw new Error(`Anthropic request was not captured: ${response.errorMessage}`);
+  return { schema, accepts: scenario.anthropicInputs.map(input => Check(schema, input)) };
+}
+const anthropic = aiPath ? await anthropicSchema() : undefined;
+console.log(JSON.stringify({ found: !!tool, exposure: tool?.exposure, executionMode: tool?.executionMode, dialogs, publishedEvents, result, anthropic }));

@@ -65,7 +65,7 @@ fn ordinary_package_uses_one_root_level_resource_tree() {
         .unwrap();
     let package = catalogue_manifest(&source).unwrap();
     assert!(source.join("manifest.json").is_file());
-    assert!(source.join("skills/code/SKILL.md").is_file());
+    assert!(source.join("skills/grill/SKILL.md").is_file());
     assert!(source.join("harnesses/pi/review-scope.ts").is_file());
     assert!(!source.join("native").exists());
     assert!(
@@ -150,25 +150,20 @@ fn ordinary_catalogue_selects_host_cli_and_completion_resources_only() {
                     | ".claude/keybindings.json"
                     | ".pi/agent/keybindings.json"
                     | ".claude/hooks/guard.ts"
-                    | ".claude/hooks/worktree.ts"
                     | ".claude/hooks/review-feedback.ts"
-                    | ".pi/agent/extensions/worktree.ts"
                     | ".pi/agent/extensions/review-feedback.ts"
                     | ".pi/agent/extensions/guard-policies.ts"
                     | ".pi/agent/extensions/status-footer.ts"
                     | ".pi/agent/extensions/lsp.ts"
                     | ".pi/agent/extensions/ask-user-question.ts"
-                    | ".pi/agent/extensions/todo.ts"
                     | ".pi/agent/extensions/specialists.ts"
                     | ".pi/agent/extensions/subagent/config.json"
-                    | ".pi/agent/extensions/worklog.ts"
                     | ".claude/statusline.ts"
                     | ".claude/themes/catppuccin-mocha.json"
                     | ".pi/agent/themes/catppuccin-mocha.json"
                     | ".claude/plugins/ai-local-lsp"
                     | ".claude/commands/deliver.md"
                     | ".claude/commands/rebase.md"
-                    | ".claude/commands/wt.md"
                     | ".pi/agent/prompts/deliver.md"
                     | ".pi/agent/prompts/rebase.md"
                     | ".local/bin/wt"

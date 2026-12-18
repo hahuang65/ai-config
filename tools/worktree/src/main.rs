@@ -10,7 +10,6 @@ mod local_links;
 mod process;
 mod records;
 mod repository;
-mod sessions;
 mod text;
 
 use std::fmt;

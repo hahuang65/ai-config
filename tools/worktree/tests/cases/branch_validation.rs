@@ -47,7 +47,7 @@ fn each_invocation_validates_repeated_branch_names_once_without_a_persistent_cac
         let output = project
             .command()
             .env("GIT_TRACE2_EVENT", &trace)
-            .args(["session", "inspect", "feature", "--harness", "claude"])
+            .args(["enter", "feature", "--json"])
             .output()
             .unwrap();
         assert!(

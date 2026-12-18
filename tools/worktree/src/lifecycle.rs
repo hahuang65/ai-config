@@ -163,7 +163,7 @@ fn save_record(path: &Path, metadata: &Metadata) -> Result<()> {
 }
 
 pub fn enter(repo: &Repository, task: &str) -> Result<Value> {
-    let entry = repo.selected(task)?;
+    let entry = repo.selected_allow_rebase(task)?;
     if entry.locked {
         return Err(Error::new(
             "This worktree is locked by Git. Inspect its reason before changing that protection.",
@@ -191,6 +191,34 @@ fn current_inside(repo: &Repository, entry: &Entry) -> bool {
     repo.cwd.starts_with(text::pathbuf(&entry.path))
 }
 
+pub fn abandon(repo: &Repository, task: &str) -> Result<Value> {
+    let entry = repo.selected_allow_rebase(task)?;
+    if current_inside(repo, &entry) {
+        return Err(Error::new("Leave the task checkout before abandoning it."));
+    }
+    if entry.locked {
+        return Err(Error::new(
+            "This worktree is locked by Git. Inspect its reason before abandoning it.",
+        ));
+    }
+    let reference = format!("refs/heads/{}", entry.branch);
+    git::require_direct_branch(&repo.root, &reference)?;
+    let head = git::commit(&repo.root, &reference)?
+        .ok_or_else(|| Error::new("Cannot identify the task branch's tip."))?;
+    let removal = remove_checkout(repo, &entry, &head, true)?;
+    let mut result = outcome(repo, "abandon", Some(&entry), "none", &repo.cwd);
+    result["proof"] = json!("explicitly abandoned");
+    result["removed"] = json!(true);
+    finish_branch(
+        &mut result,
+        removal
+            .shutdown
+            .and_then(|()| delete_exact_branch(repo, &entry, &reference, &head))
+            .map(|()| true),
+    );
+    Ok(result)
+}
+
 fn validate_clean(repo: &Repository, task: &str) -> Result<(Entry, Metadata, String, Proof)> {
     let entry = repo.selected(task)?;
     let path = &text::pathbuf(&entry.path);
@@ -199,6 +227,7 @@ fn validate_clean(repo: &Repository, task: &str) -> Result<(Entry, Metadata, Str
             "This worktree is locked by Git. Inspect its reason before changing that protection.",
         ));
     }
+    git::require_direct_branch(&repo.root, &format!("refs/heads/{}", entry.branch))?;
     validate_status(path)?;
     let metadata = repo.metadata(path)?.ok_or_else(|| {
         Error::new(
@@ -269,7 +298,7 @@ fn clean_one(repo: &Repository, task: &str, check: bool) -> Result<Value> {
         recheck_clean(repo, &entry, &metadata, &head, &proof)?;
     }
     docs.verify()?;
-    git::git(&repo.root, &["worktree", "remove", &entry.path]).map_err(|error| {
+    let removal = remove_checkout(repo, &entry, &head, false).map_err(|error| {
         if docs.count() == 0 { error } else {
             Error::new(format!("{error} Verified private docs remain in the primary checkout; inspect wt list before retrying."))
         }
@@ -278,8 +307,31 @@ fn clean_one(repo: &Repository, task: &str, check: bool) -> Result<Value> {
     if docs.count() > 0 {
         result["docsPreserved"] = json!(docs.count());
     }
-    finish_branch(repo, &entry, &metadata, &head, &proof, &mut result);
+    finish_branch(
+        &mut result,
+        removal
+            .shutdown
+            .and_then(|()| remove_branch(repo, &entry, &metadata, &head, &proof)),
+    );
     Ok(result)
+}
+
+fn remove_checkout(
+    repo: &Repository,
+    entry: &Entry,
+    head: &str,
+    force: bool,
+) -> Result<crate::process::PreparedAction> {
+    let reference = format!("refs/heads/{}", entry.branch);
+    git::with_verified_branch(&repo.root, &reference, head, || {
+        let args = if force {
+            vec!["worktree", "remove", "--force", "--", &entry.path]
+        } else {
+            vec!["worktree", "remove", "--", &entry.path]
+        };
+        git::git(&repo.root, &args)?;
+        Ok(())
+    })
 }
 
 fn recheck_clean(
@@ -300,15 +352,8 @@ fn recheck_clean(
     validate_status(&text::pathbuf(&entry.path))
 }
 
-fn finish_branch(
-    repo: &Repository,
-    entry: &Entry,
-    metadata: &Metadata,
-    head: &str,
-    proof: &Proof,
-    result: &mut Value,
-) {
-    match remove_branch(repo, entry, metadata, head, proof) {
+fn finish_branch(result: &mut Value, removal: Result<bool>) {
+    match removal {
         Ok(removed) => {
             result["branchRemoved"] = json!(removed);
             if !removed {
@@ -340,19 +385,32 @@ fn remove_branch(
     if !proof.permits_branch(repo, metadata, head)? {
         return Ok(false);
     }
-    // Unlike branch -d, use the recorded target rather than an unrelated upstream.
-    // Check Git's checkout protection, then compare-and-delete the proven exact tip.
-    if git::inventory(&repo.root)?
-        .iter()
-        .any(|item| item.get("branch") == Some(&reference))
-    {
-        return Err(Error::new(
-            "The task branch is checked out elsewhere. Branch retained.",
-        ));
-    }
-    git::git(&repo.root, &["update-ref", "-d", &reference, head])?;
-    remove_branch_config(repo, entry);
+    delete_exact_branch(repo, entry, &reference, head)?;
     Ok(true)
+}
+
+fn delete_exact_branch(
+    repo: &Repository,
+    entry: &Entry,
+    reference: &str,
+    head: &str,
+) -> Result<()> {
+    // Git protects both checked-out and actively rebased branches from deletion.
+    for item in git::inventory(&repo.root)? {
+        let checkout = text::pathbuf(&item["worktree"]);
+        if item.get("branch").is_some_and(|branch| branch == reference)
+            || item.contains_key("detached")
+                && checkout.is_dir()
+                && git::rebase_branch(&checkout)?.as_deref() == Some(reference)
+        {
+            return Err(Error::new(
+                "The task branch is in use in another checkout. Branch retained.",
+            ));
+        }
+    }
+    git::delete_verified_branch(&repo.root, reference, head)?;
+    remove_branch_config(repo, entry);
+    Ok(())
 }
 
 fn remove_branch_config(repo: &Repository, entry: &Entry) {

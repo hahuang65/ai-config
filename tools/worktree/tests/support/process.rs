@@ -1,4 +1,4 @@
-use super::{Output, run, run_with_timeout};
+use super::{Output, run, run_with_timeout, while_prepared};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -116,6 +116,25 @@ fn redirected_descendant(exit: &str) -> crate::Result<Output> {
     std::thread::sleep(EXITED_WRITE_OBSERVATION);
     assert!(!marker.exists(), "an exited leader left a live descendant");
     result
+}
+
+#[test]
+fn prepared_transactions_do_not_give_hooks_a_stderr_pipe_to_hold_open() {
+    // Check the descriptor at the child boundary without leaving a helper running.
+    let prepared = while_prepared(
+        Path::new("/"),
+        &[
+            "sh",
+            "-c",
+            "test -c /dev/fd/2 || exit 1; printf 'prepared\\n'; IFS= read -r line || :",
+        ],
+        Vec::new(),
+        b"prepared\n",
+        None,
+        || Ok(()),
+    )
+    .unwrap();
+    prepared.shutdown.unwrap();
 }
 
 #[test]

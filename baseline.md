@@ -6,19 +6,14 @@ Restricted reviewers use separate, explicitly isolated runners.
 
 ## Work safely
 
-Use a named task branch (`user-initials/short-intent`), never trunk.
-Before adding, editing, or removing repository files, inspect the repository, checkout, branch, and working state; load `skills/worktree/SKILL.md` from this instruction file's absolute source.
-Reuse an existing verified task worktree; otherwise create or enter a managed task worktree for a user-requested edit without asking again when the primary checkout is clean.
-Do not edit until the current session is running in that worktree; if transition is unavailable or the checkout has unrelated changes, stop and ask rather than moving, stashing, or copying changes.
-Only a single self-contained change may skip the worktree when the user explicitly chooses direct-checkout work in advance.
-Still use a named task branch, never trunk.
-Direct-checkout edit approval does not authorize staging or commits.
-Commit authorization is separate and may come later.
+Before writing repository files, inspect the repository, checkout, branch, and working state. Read `skills/worktree/SKILL.md` from this instruction file's absolute source.
+Default to a named task worktree, and reuse the right checkout when already there. Open and verify that checkout before editing. Use a handoff when a new session needs earlier context.
+If the user explicitly asks to work in the current checkout, including directly on an allowed integration branch, honor that choice without restarting the request. Do not move or discard earlier edits by implication. Do not edit around unrelated conflicting work.
 Keep the `~/.dotfiles` parent repository on `main`; do not branch, stage, commit, or make a worktree there.
-Use a task branch independently in each affected submodule.
+Apply the checkout guidance independently in each affected submodule.
 Do not stage, commit, push, or deliver unless the current request explicitly authorizes that action.
 Never clean a worktree merely because work ends.
-An explicit delivery request includes safe cleanup after proven local integration and a verified native session return to the primary directory; otherwise cleanup requires an explicit request.
+An explicit delivery includes safe cleanup after proven local integration and leaving the task checkout. Otherwise remove a checkout only when explicitly requested. Explicit abandonment discards the named task checkout and its local branch.
 Do not change the installed AI configuration while testing a replacement package.
 Use mise-managed tools directly by name; do not activate another version manager.
 Keep TypeSafe and Herdr independently configured.
@@ -40,6 +35,17 @@ Investigate factual questions using available sources before asking the user for
 Ask the user to resolve missing or conflicting intent, requirements, or consequential trade-offs before acting on an assumption.
 Do not turn proposed behavior or unresolved user decisions into agreed facts.
 Make routine implementation choices within clear authorized scope without adding unnecessary approval checkpoints.
+
+## Develop in plain chat
+
+Understand the request and follow the project's conventions. Make the smallest complete change.
+Use `skills/grill/SKILL.md` when a consequential design or behavior choice needs exploration. If one direct question will settle it, ask that question instead.
+Match safeguards to actual users, data, deployments, and requirements. Name what a compatibility measure, migration, backup, or rollout would protect before proposing it.
+If there is nothing to preserve, replace the old path directly. Ask about missing context only when the answer would materially change the work.
+Use `rules/testing.md` for test-first work and run the checks that give useful evidence, plus any checks the project requires at that point.
+Inspect your diff and use `skills/review-change/SKILL.md` for a fresh independent review of every change. Run checks needed as review evidence first. Overlap other checks only if helpful and both use unchanged source. Rerun affected checks and review after relevant edits.
+Use a checklist only when it helps. Use language-aware navigation when it is available and more useful than text search.
+Delegate any authorized work, including implementation, when it helps. Give the delegate a clear outcome, context, and how to verify its work. The main agent checks the result. Default to one writer per checkout. Use separate worktrees when parallel changes are worth integrating.
 
 ## Keep work moving
 

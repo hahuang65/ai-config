@@ -152,7 +152,7 @@ _Avoid_: Long-term memory (implies current authority), source of truth, automati
 
 **Ubiquitous language**:
 The shared, canonical vocabulary that domain experts, users, documentation, tests, and code use with one consistent meaning to describe a project's domain.
-Context documentation is its durable record and navigation structure, while the `model-domain` skill actively builds, augments, and audits it.
+Context documentation is its durable record and navigation structure. The shared documentation rule guides it during ordinary work and Grill discussions.
 The documentation is not the language itself; the vocabulary becomes ubiquitous through consistent use.
 _Avoid_: Domain language, project vocabulary, `CONTEXT.md` vocabulary.
 
@@ -290,18 +290,11 @@ It stays in the Herdr configuration repository and is not changed by the AI cuto
 A review or specialist execution adapter that uses the caller's harness without requiring the other harness or its authentication.
 Claude Code and Pi use independent native runners with shared role instructions and equivalent safety requirements.
 
-**Task conversation**:
-The harness-specific conversation associated with a task worktree.
-The agreed behavior is to carry the current conversation into a new task and resume the saved conversation for an existing task, without conversion between Claude Code and Pi.
-The Pi adapter uses native session replacement and verifies destination tools and context.
-The Claude adapter uses native worktree entry and `/resume`, with saved-conversation and directory checks.
-WT stores only harness-specific conversation references in Git administrative metadata, never transcript content.
-A task entry is verified only after the host's working directory, task branch, repository, and conversation agree.
-A leave transition returns the current conversation to the verified primary directory without cleanup.
-Pi carries a fork while preserving the saved task reference; Claude retains its conversation identity and records the verified primary location until native re-entry.
-An explicitly requested successful local delivery returns the harness before cleaning the worktree; cleanup deletes its local branch only when integrated into the recorded local integration branch.
-A saved conversation is a resume reference, not exclusive ownership of a worktree.
-Adapters do not claim sessions, track process ownership, or acquire session locks; manual work remains independent.
+**Task checkout**:
+The Git checkout where a task's edits occur. It is independent of any conversation.
+A worktree starts from a commit and does not copy or reset edits in the original checkout.
+Handoff and pickup transfer selected context when starting a new conversation at the task checkout.
+Leave without changing or removing files. Integrated cleanup and explicit abandonment are separate operations.
 
 **Harness module**:
 The harness-specific adapters under `harnesses/claude/` or `harnesses/pi/`.
@@ -369,9 +362,9 @@ _Avoid_: baseline.
 ### Work-log terms
 
 **Work log**:
-The host-local, append-only short-term reminder list and work history shared across configured harnesses at `~/.worklog/`.
-Repository identity associates tasks across linked worktrees, while explicitly requested unassigned work can have no project.
-Work log records tasks and progress entries but is not a durable backlog or **historical memory**.
+The global host-local task list and task records shared across configured harnesses through `wl`.
+A named project can exist before a repository is linked. Linked worktrees share the repository's project.
+A task has a short user-facing objective. Working details and milestone history are separate opt-in views, not **historical memory**.
 _Avoid_: Devlog, development log, task database, repository-free work area.
 
 The remaining entries in this section describe the previous Work log design and are retained only as historical vocabulary.

@@ -172,6 +172,18 @@ function runFixture(mode = "normal") {
   } finally { rmSync(temporary, { recursive: true, force: true }); }
 }
 
+test("the foreground worker can edit and check its checkout without weakening child guards", () => {
+  const run = runFixture("write-task");
+  expect(run.error).toBeUndefined();
+  expect(run.written).toBe("checked\nsentinel\n");
+  expect(run.requests[0].tools).toContain("write");
+  expect(run.requests[0].tools).toContain("bash");
+  expect(run.requests[0].tools).not.toContain("subagent");
+  const messages = JSON.stringify(run.requests.at(-1).messages);
+  expect(messages).toContain("Refused — hardcoded secret literal in written content");
+  expect(messages).not.toContain("PRIVATE_CREDENTIAL_CANARY");
+}, 60_000);
+
 test("native specialists preserve the role body, context and a read-only tool floor", () => {
   const evidence = runFixture();
   expect(evidence.registered, JSON.stringify(evidence.errors)).toBe(true);

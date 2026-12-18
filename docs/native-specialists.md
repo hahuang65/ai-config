@@ -1,6 +1,6 @@
-# Guarded native specialists
+# Guarded native delegation
 
-The owned Pi `subagent` tool consults one of four read-only specialists through pinned pi-subagents **0.83.0**.
+The owned Pi `subagent` tool runs one of four read-only specialists or one writable foreground `worker` through pinned pi-subagents **0.83.0**.
 It is ordinary task assistance, not the restricted snapshot reviewer or the standalone `consult` helper.
 Claude continues using its own native `Agent` tool and the unchanged shared role files.
 This describes package source, not a live installation or permission to call a model.
@@ -13,7 +13,7 @@ The model supplies only `agent` and `task`:
 { "agent": "api-designer", "task": "Explain the existing API contract and compatibility risks. Do not edit." }
 ```
 
-The allowed names are `api-designer`, `database-reviewer`, `fact-checker`, and `frontend-architect`.
+The allowed names are `api-designer`, `database-reviewer`, `fact-checker`, `frontend-architect`, and `worker`.
 The task must be nonblank and at most 16,384 UTF-8 bytes.
 Unknown fields and roles are rejected before delegation.
 The tool is model-only and sequential, not callable from codemode.
@@ -27,22 +27,22 @@ The adapter reads the canonical role body without changing its Claude-style meta
 It registers private runtime names prefixed with `ai-config-`, avoiding collisions with installed shared role files.
 Those internal names may appear in engine artifacts.
 
-The child receives only `read`, `grep`, `find`, and `ls`.
-The interface grants no writing, shell execution, nested delegation, external machines, background execution, or package-managed worktrees.
+A specialist gets only `read`, `grep`, `find`, and `ls`. The worker also gets `edit`, `write`, and `bash` for authorized implementation and focused checks in the current checkout.
+The parent owns the resulting diff and is not another writer while the worker runs. Delegation does not authorize commit, deployment, or publication. The interface grants neither role nested delegation, external machines, background execution, or worktree switching.
 The `change-reviewer` role is excluded.
 Required change reviews still use `review-change`, its restricted runner, immutable evidence, and human finding decisions.
 
 ## Enforcement and configuration
 
 The adapter uses the package's public runtime-agent, required-child-extension, and capability-ceiling APIs.
-It requires the owned `guard-policies`, `worktree`, and `review-feedback` bundles for every runner.
+It requires the owned `guard-policies` bundle in each child, independent of checkout navigation and browser feedback.
 Only local native children can meet that extension requirement.
 It does not set `denyExtensions: true`, which would conflict with the required guards.
 A failed host-floor registration leaves the tool unable to launch, even though native lifecycle errors can otherwise be reported without stopping a session.
 
 The owned engine policy disables missions, schedules, auto-resume, slash commands, optional workflow/admin features, external-machine options, and coordination UI.
 The public facade exposes no engine workflow or lifecycle controls.
-A launch has a two-minute default deadline and a 30-second tool deadline.
+Specialists default to two minutes per launch and 30 seconds per tool. The implementation worker allows up to ten minutes per launch and three minutes per tool.
 The package also limits logical admissions per run and session.
 The native engine supplies cancellation, child execution, and result handling rather than an owned replacement orchestration runtime.
 
@@ -139,12 +139,7 @@ No general wall-clock or model-quality improvement is established by synthetic t
 The shared workflow tests check instructions, not model compliance with them.
 
 Commits always run required checks, normally through their known pre-commit hook.
-Delivery reuses only actual passing evidence for the same clean checkout, exact revision, commands, and relevant configuration/toolchain state.
-Commit success alone is not sufficient proof.
-A real rebase invalidates that evidence even if the file tree is unchanged.
-Replacement checks run after rebase and before integration.
-A no-op rebase preserves matching verification.
-Delivery may perform a needed authorized review, without repeating a current review of the same source and intent.
+Follow the [delivery rule](../commands/deliver.md): reuse proven checks when their inputs are unchanged, and rerun checks when inputs changed or evidence is missing. A different commit ID alone does not invalidate source-only checks. Keep required commit-hook checks separate.
 There is no new verification cache, hook bypass, automatic repair, or publication authority.
 
 ## Evidence and limits

@@ -75,6 +75,7 @@ fn candidates(words: &[String], index: usize, current: &str) -> Vec<String> {
             "leave",
             "list",
             "clean",
+            "abandon",
             "completions",
             "shell-init",
         ]
@@ -91,7 +92,7 @@ fn candidates(words: &[String], index: usize, current: &str) -> Vec<String> {
     };
     let mut values = Vec::new();
     if !position.task && !current.starts_with('-') {
-        if matches!(command.as_str(), "enter" | "clean") {
+        if matches!(command.as_str(), "enter" | "clean" | "abandon") {
             values.extend(tasks().unwrap_or_default());
         }
         if matches!(command.as_str(), "completions" | "shell-init") {
@@ -142,7 +143,7 @@ fn position(command: &str, prior: &[String]) -> Option<Position> {
 fn options(command: &str) -> &'static [&'static str] {
     match command {
         "new" => &["-h", "--help", "--json", "--base", "--local"],
-        "enter" | "leave" => &["-h", "--help", "--json"],
+        "enter" | "leave" | "abandon" => &["-h", "--help", "--json"],
         "list" => &["-h", "--help", "--json", "--all"],
         "clean" => &["-h", "--help", "--json", "--check"],
         "completions" | "shell-init" => &["-h", "--help"],

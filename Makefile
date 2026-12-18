@@ -1,7 +1,7 @@
 # Ordinary Claude and Pi resources. Installing into a real home is an explicit,
 # separate ./install.sh invocation; this Makefile never retargets the live installation.
 .DEFAULT_GOAL := help
-.PHONY: help build test lint test-package test-worktree test-worklog test-artifact test-evaluation test-browser test-prepared build-evaluation-debug build-artifact-debug build-guard-parser build-guard-bundle build-language-servers build-pele build-pi-questions build-pi-checklist build-pi-specialists build-pi-worklog
+.PHONY: help build test lint test-package test-worktree test-worklog test-artifact test-evaluation test-browser test-prepared build-evaluation-debug build-artifact-debug build-guard-parser build-guard-bundle build-language-servers build-pele build-pi-questions build-pi-specialists
 .PHONY: build-pi-sdk
 .PHONY: _test-package-prepared _test-artifact-prepared _test-evaluation-prepared _test-browser-prepared
 # Keep suites serial even with make -j; common build prerequisites run once.
@@ -49,10 +49,7 @@ build-pele: build-guard-parser
 	bun tools/build-pele.mjs
 
 build-pi-questions:
-	bun build harnesses/pi/ask-user-question.ts --target node --format esm --external @earendil-works/pi-coding-agent --external typebox --outfile harnesses/pi/ask-user-question.bundle.ts
-
-build-pi-checklist:
-	bun build harnesses/pi/todo.ts --target node --format esm --external @earendil-works/pi-coding-agent --external @earendil-works/pi-tui --external typebox --outfile harnesses/pi/todo.bundle.ts
+	bun build harnesses/pi/ask-user-question.ts --target node --format esm --external @earendil-works/pi-coding-agent --external @earendil-works/pi-tui --external typebox --outfile harnesses/pi/ask-user-question.bundle.ts
 
 build-pi-sdk:
 	node tools/build-pi-sdk.mjs
@@ -61,12 +58,8 @@ build-pi-specialists: build-guard-parser build-pi-sdk
 	node tools/build-specialists.mjs
 	bun build harnesses/pi/specialists.ts --target node --format esm --external '@earendil-works/*' --external 'typebox*' --outfile harnesses/pi/specialists.bundle.ts
 
-build-pi-worklog:
-	bun build harnesses/pi/worklog.ts --target node --format esm --external @earendil-works/pi-coding-agent --external @earendil-works/pi-tui --outfile harnesses/pi/worklog.bundle.ts
-
-build: build-guard-bundle build-language-servers build-pele build-pi-questions build-pi-checklist build-pi-specialists build-pi-worklog
+build: build-guard-bundle build-language-servers build-pele build-pi-questions build-pi-specialists
 	bun tools/build-status-footer.mjs
-	bun build harnesses/pi/worktree.ts --target node --format esm --external @earendil-works/pi-coding-agent --external @sinclair/typebox --outfile harnesses/pi/worktree.bundle.ts
 	bun build harnesses/pi/review-feedback.ts --target node --format esm --external @earendil-works/pi-coding-agent --outfile harnesses/pi/review-feedback.bundle.ts
 	cargo build --locked --release --manifest-path tools/worktree/Cargo.toml
 	cargo build --locked --release --manifest-path tools/worklog/Cargo.toml
@@ -91,8 +84,6 @@ test-package: build build-evaluation-debug
 test-package _test-package-prepared:
 	$(MAKE) --no-print-directory -f test/packages.mk -j$(PACKAGE_TEST_JOBS)
 	$(MAKE) --no-print-directory -f test/installers.mk -j$(INSTALL_TEST_JOBS)
-	bun test --concurrent --max-concurrency=2 test/package-worktree.test.ts
-	bun test --concurrent --max-concurrency=2 test/package-claude-worktree-runtime.test.ts
 
 test-worktree:
 	cargo test --locked --manifest-path tools/worktree/Cargo.toml

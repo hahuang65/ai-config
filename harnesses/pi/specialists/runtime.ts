@@ -14,8 +14,9 @@ import policy from "./policy.json";
 
 const { getAgentDir, getPackageDir } = sdk;
 
-export const roles = ["api-designer", "database-reviewer", "fact-checker", "frontend-architect"] as const;
-export const tools = ["read", "grep", "find", "ls"];
+export const roles = ["api-designer", "database-reviewer", "fact-checker", "frontend-architect", "worker"] as const;
+const readTools = ["read", "grep", "find", "ls"];
+export const tools = [...readTools, "edit", "write", "bash"];
 export const runtimeName = (name: string) => `ai-config-${name}`;
 export class SpecialistRuntimeUnavailable extends Error {}
 
@@ -93,14 +94,20 @@ async function loadEngine(directory: string) {
 }
 
 export function roleDefinition(source: string, name: string) {
+  if (name === "worker") return definition("Implement and verify an authorized task in the current checkout",
+    "Own only the delegated slice. Follow the project rules and red-green-refactor cycle. Use native write and edit tools. Run focused project checks. Return a concise summary with changed files and observed check results. Do not stage, commit, push, deliver, install, publish, change checkouts, or delegate further. Your parent owns integration and independent review.", true);
   const text = readBounded(join(source, "agents", `${name}.md`)).replace(/\r\n/g, "\n");
   const match = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   const description = match?.[1].match(/^description:\s*(.+)$/m)?.[1];
   if (!match || !description || !match[2].trim()) throw Error("Invalid owned specialist role");
-  return { description, systemPrompt: match[2].trim(), tools,
+  return definition(description, match[2].trim(), false);
+}
+
+function definition(description: string, systemPrompt: string, writable: boolean) {
+  return { description, systemPrompt, tools: writable ? tools : readTools,
     systemPromptMode: "append", inheritProjectContext: true, inheritGlobalContext: true, inheritSkills: true,
     defaultContext: "fresh", defaultAsync: false, defaultProgress: false, defaultReads: [],
-    defaultTimeoutMs: 120000, defaultToolTimeoutMs: 30000, maxSubagentDepth: 1,
-    allowNestedSubagents: false, acceptanceRole: "read-only", extensions: [], subagentOnlyExtensions: [],
+    defaultTimeoutMs: writable ? 600000 : 120000, defaultToolTimeoutMs: writable ? 180000 : 30000, maxSubagentDepth: 1,
+    allowNestedSubagents: false, acceptanceRole: writable ? "writer" : "read-only", extensions: [], subagentOnlyExtensions: [],
     outputMode: "inline", interactive: false };
 }

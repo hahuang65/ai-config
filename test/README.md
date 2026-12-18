@@ -61,9 +61,7 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
 - `cli-links.test.ts` checks executable link ownership in disposable homes.
   The retired WT Python install/repeat/uninstall test was replaced by `package-install-entrypoints.test.ts`, which exercises foreign regular files and dangling links through the real shell installer and rejects the removed uninstall interface without side effects.
   Shell installation/repeat tests and the WT CLI suites retain successful installation, repeat ownership, and executable behavior coverage.
-- `package-commit.test.ts` checks the commit skill's explicit authority, protected-path policy, and real Worklog CLI commands in a disposable home.
-  Its 25-command scenario retains a 10s limit per command and composes a finite whole-case budget with cleanup headroom through `fixtures/commit-log.ts`.
-  Regressions pin the budget and actual command count while retaining default-list omission, full-list lookup, and synthetic commit-recording assertions.
+- `package-commit.test.ts` checks explicit authority, protected paths, commit gate behavior, and logging only for a known Worklog task.
 - `package-install-shell.test.ts` checks the installer-owned WT Bash fragment, startup-file preservation, idempotence, recorded upgrades, source switches, refusal of personal resources, and directory switching after a new Bash process sources the installed file.
   The rollback suite includes fragment replacement and failed first-install cleanup.
   These AI-package tests do not prove that an independently managed Bash startup configuration loads the fragment.
@@ -102,28 +100,14 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
   `package-install-pi-questions.test.ts` checks recorded resource upgrades, personal-settings/extension preservation, and refusal to adopt an unowned matching bundle.
   Shared-skill tests check useful clarification guidance without extra approval gates or coaching takeover.
   These checks do not establish live installation, actual keyboard interaction, or RPC client transport/rendering.
-- `package-pi-checklist.test.ts` uses native Pi tool wrapping, disposable session managers, and a bounded synthetic provider to check the owned current-task checklist.
-  It covers typed bounded replacements, one-active-step validation, read-only operations, native reload/tree/compaction/resume, aborts, terminal safety, corrupted snapshots, compact width-aware widgets, and RPC/headless bindings.
-  Its six-process schema test composes its case budget from the unchanged 20s child deadline plus one child-sized setup/cleanup margin.
-  It also checks active/upcoming and completed sections, completed-step folding, finished-task hiding, and fresh checklist replacement for the next task.
-  The native worktree suite also verifies checklist carry, original-session isolation, saved-task resume, leave, and cleanup through real native session replacement.
-  `package-install-checklist.test.ts` checks fresh ownership, recorded upgrades, personal-resource/settings preservation, and refusal to adopt an unowned matching extension.
-  These tests do not prove real keyboard/rendering behavior or every conditional native task-tool declaration.
 - `package-pi-specialists.test.ts` exercises the pinned engine through the real native adapter and child SDK with a credential-free provider.
   It checks active-host binding after removed or retained old installations, missing-runtime warnings, bundle parity, inherited role/context, read-only tools, credential refusal, forbidden controls, and failed/changed policy or guard registration.
   `package-install-specialists.test.ts` retains recorded upgrades and refuses unowned matching adapter/policy files while preserving model and unrelated extension settings.
   These checks do not establish real-provider quality, snapshot confinement, every SDK/platform, or live installation.
-- `package-pi-worklog.test.ts` uses the installed Node/Pi loader, a manifest-linked bundle, a disposable store, and held synthetic chat/classifier responses to verify out-of-band reminder capture during a busy run.
-  It checks skill routing for existing-task requests, idle dispatch, uncertain/invalid/unavailable classifications, deadline expiry, and cancellation on reload without contacting Jev.
-  It checks one model request/completion, unchanged session entries, no abort or queued prompts, literal shell text, RPC, UI failure, invalid input, missing executable, empty queries, and headless rejection.
-  `package-install-worklog.test.ts` checks recorded upgrades, ownership refusals, and preservation of personal settings/extensions.
-  Skill-name upgrades replace both recorded `work-log` links with `worklog`, preserve private Worklog data and unowned old skills, refuse new-name conflicts before removing old links, and restore old links and records after an injected transaction failure.
-  These checks do not prove live terminal interaction or RPC-client rendering.
+- `tools/worklog/tests/tasks.rs` exercises global listing, project linking, selected task details, milestones, and ignoring the old store through the CLI.
+  `package-install-worklog.test.ts` checks retirement of the recorded Pi adapter and preservation of personal resources and old data.
 - `package-tool-inventory.test.ts` checks catalogue coverage for manifest CLI aliases, the current Rust executable source layout, literal Pi tool registrations, and bare Claude tool denials.
   It does not contact MCP servers or assert that a documented host tool is active in every session.
-- `package-claude-worktree-runtime.test.ts` also checks Worklog's `finish` alias and literal UTF-8 note/progress file input in a no-custom-hook native worktree session, with shell-completion and cross-worktree Git denials retained.
-  The fixture uses a disposable store and loopback-only synthetic provider, not live credentials.
-  Interactive user bang commands still require a manual UI check.
 - `package-harness-contracts.test.ts` checks every manifest resource destination-to-source mapping, settings destination/path, the complete registry policy matrix, and local source-reference links.
   It rejects undocumented added/renamed routes reusing existing sources and preserves the positive local-documentation contract without the retired external destination.
   These are documentation completeness and navigation checks, not semantic parity, live-installation verification, or model-compliance evidence.
@@ -131,7 +115,7 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
 - Every `tools/evaluation/tests/*.rs` integration suite runs, including package validation, configuration ownership, frozen evidence, restricted reviewers, consultations, and human-confirmed comment-only publication with disposable fixtures and fake providers; no hand-maintained suite allowlist can omit new safety tests.
 - `package-review-gate.test.ts` checks the complete and focused gates, shared executable build prerequisites, bounded ordinary-package/installer/WT worker selection, and grouped evaluation case wiring.
   `package-ordinary-workers.test.ts` and `package-installer-workers.test.ts` share fake Bun processes through `fixtures/bun-workers.ts` to prove overlap, serial ordering, automatic file discovery, exact-once assignment, empty-group refusal, and failure propagation through prefixed output.
-  The ordinary-worker cases also prove that installer and native-runtime files stay excluded.
+  The ordinary-worker cases also prove that installer files stay excluded.
   Nested gate-check regressions supply inherited serial Make settings; both default/explicit preview checks isolate those settings before asserting their own worker counts.
 - `tools/evaluation/tests/cases/change_progress.rs` checks timestamped step starts/ends and durations, live Pi/Claude evidence-read activity, elapsed-time updates, bounded output, private-output filtering, and silent JSON mode.
   `change_progress_terminal.rs` verifies the running log and overall stage/time bar through a real pseudo-terminal.
@@ -168,7 +152,6 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
   `standalone.mjs` checks readable local reports without repair controls through the bounded Firefox harness.
   The bounded browser suite counts idle event/snapshot requests and verifies live feedback, replies, and document reload through revision-only checks.
 
-The native Pi and Claude task-conversation runtime checks remain in the package suite.
 The Pi `lsp` client uses the same eight-server catalogue as the generated Claude plugin.
 `package-claude-lsp.test.ts` checks catalogue parity, fixed mise declarations, and generated projections; native Claude discovery checks all eight registrations.
 `package-pi-lsp.test.ts` checks source-to-bundle parity separately, then loads the manifest-declared bundle through the actual Node/Pi loader in disposable homes with fake stdio servers.
@@ -220,8 +203,7 @@ Their assertions, watchdogs, platform skips, and independent harness configurati
 Browser integration remains serial.
 For serial ordinary-package diagnosis, use `make test-package PACKAGE_TEST_JOBS=1`.
 For serial installer diagnosis, use `make test-package INSTALL_TEST_JOBS=1`.
-Set both variables to 1 to serialize both file-worker stages without changing the separate native-runtime groups.
-For serial native-runtime diagnosis, use `bun test test/package-worktree.test.ts` or `bun test test/package-claude-worktree-runtime.test.ts` after building this checkout.
+Set both variables to 1 to serialize both file-worker stages.
 Browser-based cases share one lazily started Firefox process and temporary profile for the suite, with at most one case active.
 Firefox uses Linux PATH or the macOS application fallback, with `FIREFOX_BIN` taking precedence on either platform.
 Each case gets a disposable WebDriver user context (an isolated browser storage container) and one fresh blank tab with its viewport reset.

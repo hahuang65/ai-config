@@ -54,6 +54,55 @@ pub fn commit(cwd: &Path, reference: &str) -> Result<Option<String>> {
     Ok((output.code == 0).then(|| output.stdout.trim().into()))
 }
 
+pub fn require_direct_branch(cwd: &Path, reference: &str) -> Result<()> {
+    match result(cwd, &["symbolic-ref", "--quiet", "--no-recurse", reference])?.code {
+        1 => Ok(()),
+        0 => Err(Error::new(
+            "The task branch is a symbolic ref. Nothing further was removed.",
+        )),
+        _ => Err(Error::new(
+            "Could not check the task branch's ref type. Nothing further was removed.",
+        )),
+    }
+}
+
+pub fn with_verified_branch(
+    cwd: &Path,
+    reference: &str,
+    head: &str,
+    action: impl FnOnce() -> Result<()>,
+) -> Result<process::PreparedAction> {
+    with_branch_transaction(cwd, reference, head, false, action)
+}
+
+pub fn delete_verified_branch(cwd: &Path, reference: &str, head: &str) -> Result<()> {
+    with_branch_transaction(cwd, reference, head, true, || Ok(()))?.shutdown
+}
+
+fn with_branch_transaction(
+    cwd: &Path,
+    reference: &str,
+    head: &str,
+    delete: bool,
+    action: impl FnOnce() -> Result<()>,
+) -> Result<process::PreparedAction> {
+    let operation = if delete { "delete" } else { "verify" };
+    let request = text::encode(&format!(
+        "start\0option no-deref\0{operation} {reference}\0{head}\0prepare\0"
+    ));
+    process::while_prepared(
+        cwd,
+        &["git", "--no-pager", "update-ref", "--stdin", "-z"],
+        request,
+        b"start: ok\nprepare: ok\n",
+        delete.then_some(b"commit\0"),
+        || {
+            require_direct_branch(cwd, reference)?;
+            action()
+        },
+    )
+}
+
 pub fn ancestor(cwd: &Path, older: &str, newer: &str) -> Result<bool> {
     match result(cwd, &["merge-base", "--is-ancestor", older, newer])?.code {
         0 => Ok(true),
@@ -109,6 +158,21 @@ pub fn path(cwd: &Path, name: &str) -> Result<PathBuf> {
         cwd,
         &["rev-parse", "--path-format=absolute", "--git-path", name],
     )
+}
+
+pub fn rebase_branch(cwd: &Path) -> Result<Option<String>> {
+    for directory in ["rebase-merge", "rebase-apply"] {
+        match std::fs::read(path(cwd, &format!("{directory}/head-name"))?) {
+            Ok(branch) => {
+                return Ok(Some(text::decode(
+                    branch.strip_suffix(b"\n").unwrap_or(&branch),
+                )));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(None)
 }
 
 pub fn repository_lock(common: &Path) -> Result<File> {

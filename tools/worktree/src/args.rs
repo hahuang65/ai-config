@@ -33,7 +33,8 @@ pub fn usage(command: &str) -> String {
         "leave" => "leave [-h] [--json]",
         "list" => "list [-h] [--json] [--all]",
         "clean" => "clean [-h] [--json] [--check] [task]",
-        _ => "[-h] {new,enter,leave,list,clean} ...",
+        "abandon" => "abandon [-h] [--json] task",
+        _ => "[-h] {new,enter,leave,list,clean,abandon} ...",
     };
     format!("usage: {} {suffix}", program_name())
 }
@@ -85,13 +86,13 @@ fn command(pending: &mut Pending, unknown: &mut Vec<String>) -> std::result::Res
             unknown.push(value);
             continue;
         }
-        if ["new", "enter", "leave", "list", "clean"].contains(&value.as_str()) {
+        if ["new", "enter", "leave", "list", "clean", "abandon"].contains(&value.as_str()) {
             return Ok(value);
         }
         return Err(error(
             "",
             &format!(
-                "argument command: invalid choice: {} (choose from 'new', 'enter', 'leave', 'list', 'clean')",
+                "argument command: invalid choice: {} (choose from 'new', 'enter', 'leave', 'list', 'clean', 'abandon')",
                 quoted(&value)
             ),
         ));
@@ -134,7 +135,7 @@ fn command_arguments(
 }
 
 fn finish(args: Arguments, unknown: Vec<String>) -> Parse {
-    if ["new", "enter"].contains(&args.command.as_str()) && args.task.is_none() {
+    if ["new", "enter", "abandon"].contains(&args.command.as_str()) && args.task.is_none() {
         return error(&args.command, "the following arguments are required: task");
     }
     if !unknown.is_empty() {
@@ -287,8 +288,11 @@ pub fn help(command: &str) -> String {
         "clean" => {
             "\npositional arguments:\n  task\n\noptions:\n  -h, --help  show this help message and exit\n  --json      Emit protocol version 1 JSON; diagnostics stay on stderr\n  --check     Check safety without removing anything\n"
         }
+        "abandon" => {
+            "\nDiscard the named task checkout, its uncommitted files, and its local branch.\nNever touches remote branches. Leave the checkout before abandoning it.\n"
+        }
         _ => {
-            "\nCreate, resume, and safely remove task worktrees. Never commits or publishes.\n\npositional arguments:\n  {new,enter,leave,list,clean}\n    new                 Create a task branch and worktree\n    enter               Print an existing task's path\n    leave               Print this repository's primary checkout path\n    list                List this project's worktrees without network access\n    clean               Remove integrated tasks; preserve private docs first\n\noptions:\n  -h, --help            show this help message and exit\n"
+            "\nCreate, find, and remove task worktrees. Never commits or publishes.\n\npositional arguments:\n  {new,enter,leave,list,clean,abandon}\n    new                 Create a task branch and worktree\n    enter               Print an existing task's path\n    leave               Print this repository's primary checkout path\n    list                List this project's worktrees without network access\n    clean               Remove integrated tasks; preserve private docs first\n    abandon             Discard one task checkout and its local branch\n\noptions:\n  -h, --help            show this help message and exit\n"
         }
     };
     let completion = if command.is_empty() {

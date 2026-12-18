@@ -45,13 +45,17 @@ class DeliveryPolicyTest(RustFixture):
 
 
 class AdditionalSafetyTest(RustFixture):
-    def test_operation_lock_blocks_every_command_and_releases_after_exit(self):
+    def test_operation_lock_blocks_mutations_not_read_only_navigation(self):
+        self.create()
         with (self.repo / ".git/wt-operation.lock").open("w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            for command in (("new", "feature"), ("enter", "feature"), ("list",), ("clean",)):
+            for command in (("new", "another"), ("clean", "feature"), ("abandon", "feature")):
                 with self.subTest(command=command):
-                    self.assertIn("Another wt operation", self.assert_parity(*command).stderr)
-        self.create()
+                    self.assertIn("Another wt operation", self.wt(*command, ok=False).stderr)
+            for command in (("enter", "feature"), ("leave",), ("list",)):
+                with self.subTest(command=command):
+                    self.wt(*command, "--json")
+        self.create("another")
         self.assert_parity("list", "--json")
 
     def test_operation_lock_symlink_never_overwrites_its_target(self):

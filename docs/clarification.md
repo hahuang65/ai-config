@@ -1,8 +1,7 @@
 # Clarification questions
 
 Use structured questions to settle requirements and preferences, not to add workflow approval gates.
-The shared `grill`, `model-domain`, `plan`, and `spec` skills suggest them for real choices.
-`code` and `coach` use them only for actual intent blockers, not routine checkpoints.
+Use them for real choices in `grill`, `spec`, or ordinary development, not for routine checkpoints.
 Use ordinary chat when the host has no question tool or its UI is unavailable.
 Cancellation leaves the question unresolved.
 Do not invent an answer or reopen it automatically.
@@ -14,24 +13,31 @@ An approved installation retires the formerly owned denial, but independent deny
 
 Pi provides the owned `ask_user_question` tool from [source](../harnesses/pi/ask-user-question.ts).
 The installer links its generated bundle at `~/.pi/agent/extensions/ask-user-question.ts`.
-It uses native `select` and `input` dialogs in TUI and RPC modes, without custom terminal components.
+Single questions use native `select` and `input` in TUI and RPC. A batch uses a terminal questionnaire or sequential RPC selectors.
 Trade-offs appear in the wrapped dialog title, with short numbered choices below.
-A choice question always includes **Type my own answer...**.
-Omit `options` for an open text question instead of inventing alternatives.
+A single choice question includes **Type my own answer...**.
+Omit `options` for a single open text question instead of inventing alternatives.
 
 Example model-call arguments:
 
 ```json
 {
-  "question": "Where should the prototype store its data?",
-  "options": [
-    {"label": "SQLite (recommended)", "description": "Simple local setup; one writer."},
-    {"label": "Postgres", "description": "Shared writes; requires a service."}
+  "questions": [
+    {
+      "question": "Where should the prototype store its data?",
+      "options": [
+        {"label": "SQLite (recommended)", "description": "Simple local setup; one writer."},
+        {"label": "Postgres", "description": "Shared writes; requires a service."}
+      ]
+    }
   ]
 }
 ```
 
-Pi accepts one question with two to four labelled choices and required trade-off descriptions, or one open question.
+The `questions` list accepts one to four entries.
+One entry opens the single-question dialog. For two or more entries, each question must have two to four choices.
+Each batch question has one selected answer or **Follow up with chat**.
+Submit returns the full set, with deferred questions marked `follow_up`; do not treat these as answers or checkpoints.
 It runs sequentially and is `model-only`, so codemode scripts and nested tool calls cannot invoke it.
 Headless sessions withdraw its declaration; stale execution returns `unavailable` without opening a dialog.
 Pi owns the native dialog lifecycle, and the tool publishes no extension events.
@@ -55,12 +61,12 @@ Invalid client responses are not accepted as answers, terminal controls are neut
 Question answers do not replace revision-bound whole-document approval, retained finding decisions, or exact publication confirmation.
 They do not authorize staging, commits, live installation, delivery, or publication, and do not transfer implementation ownership in coaching.
 RPC clients and trusted extensions can automate UI interactions; this is not proof of human presence.
-Tabs, previews, multi-select, notes, external editing, and package-defined programmatic answer channels are outside this version.
+Batch choices are single-select. The checkbox defers only its question, and the agent follows up in ordinary chat. No previews, notes, or separate answer channels.
 
 ## Verification
 
-The adapter was checked against installed Pi 1.4.0 documentation and its Node resource loader.
 `test/package-pi-questions.test.ts` uses disposable manifest links, controlled TUI/RPC dialog responses, schema checks, and source-to-bundle parity.
 It verifies that choice and custom-text dialogs do not publish events on the shared extension bus.
+It also captures the tool declaration serialized by the installed Pi Anthropic adapter without contacting Anthropic.
 Installer tests cover recorded upgrades, preservation of personal settings/extensions, and refusal to adopt an unowned matching file.
 These tests do not establish live installation, keyboard layout, or a real RPC client's rendering or response transport.

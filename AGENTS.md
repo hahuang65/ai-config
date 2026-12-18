@@ -10,13 +10,13 @@ Do not stage, commit, push, or update the parent submodule pointer without separ
 
 ## Add or change a resource
 
-1. Establish the task worktree according to `baseline.md` before writing a failing behavior test or any other repository file.
-   Then start with one observed failing behavior test and make the smallest production change.
+1. Follow the checkout guidance in `baseline.md` before writing any repository file.
+   Follow `rules/testing.md` for features and fixes. Make the smallest complete change.
 2. Update the manifest, package catalogue, fixtures, and source together for an owned resource.
    Never absorb an existing personal file or enable a legacy service just to pass a test.
 3. Bundle symlinked Pi extensions with imports the installed Node loader cannot resolve.
    Keep ordinary resource discovery enabled; restrict only the dedicated reviewers.
-4. Run focused tests, `make lint`, and the `make test` gate before a commit is considered.
+4. Run focused checks while working. The pre-commit hook runs the full `make lint test` gate when committing. Do not run that gate twice.
    Keep Rust CLI tests in each crate's `tests/`, cross-harness adapter tests in `test/`, and browser integration tests with the artifact-review tool.
    Browser tests must use the bounded browser harness, not unbounded parallel launches.
 5. `make build` creates release artifacts with locked Cargo and Bun dependencies; it may download dependencies but does not provision tools or install resources.

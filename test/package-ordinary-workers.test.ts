@@ -4,11 +4,11 @@ import { rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { CASE_GUARD_MS, MAKE_GUARD_MS, expectEveryFileOnce, workerFixture } from "./fixtures/bun-workers";
 
-const first = ["test/package-claude-worktree.test.ts", "test/package-claude-discovery.test.ts",
+const first = ["test/package-claude-discovery.test.ts",
   "test/package-pi-discovery.test.ts", "test/reviewer-runtime.test.ts", "test/package-pi-lsp-transport.test.ts"];
 const remaining = ["test/package-new-scenario.test.ts", "test/guards.test.ts", "test/cli-links.test.ts", "test/resolve-conflicts.test.ts"];
 const expected = [...first, ...remaining];
-const excluded = ["test/package-install-unrelated.test.ts", "test/package-worktree.test.ts", "test/package-claude-worktree-runtime.test.ts"];
+const excluded = ["test/package-install-unrelated.test.ts"];
 const fixture = () => workerFixture(resolve(import.meta.dir, "packages.mk"), [...expected, ...excluded], first[0]);
 
 test("two ordinary package workers overlap and discover each eligible file once without installers or native groups", () => {

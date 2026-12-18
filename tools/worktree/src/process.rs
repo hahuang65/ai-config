@@ -1,6 +1,6 @@
 //! Bounded, shell-free subprocesses. Never include provider output in errors.
 use crate::{Error, Result, text};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -51,7 +51,7 @@ fn run_with_timeout(
     if interrupted() {
         return Err(Error::new("Interrupted"));
     }
-    let mut child = spawn(cwd, arguments)?;
+    let mut child = spawn(cwd, arguments, Stdio::inherit(), Stdio::piped())?;
     let stdout = child.stdout.take().expect("piped stdout");
     let stderr = child.stderr.take().expect("piped stderr");
     let reader = thread::spawn(move || capture(stdout));
@@ -88,7 +88,105 @@ fn run_with_timeout(
     })
 }
 
-fn spawn(cwd: &Path, arguments: &[&str]) -> Result<Child> {
+pub struct PreparedAction {
+    pub shutdown: Result<()>,
+}
+
+// Keep stdin open after preparation. Send the optional commit only after
+// the action succeeds. Closing stdin otherwise aborts the transaction.
+pub fn while_prepared(
+    cwd: &Path,
+    arguments: &[&str],
+    request: Vec<u8>,
+    expected: &'static [u8],
+    commit: Option<&[u8]>,
+    action: impl FnOnce() -> Result<()>,
+) -> Result<PreparedAction> {
+    let error = || {
+        Error::new("Could not lock and verify the task branch. Inspect the ref before retrying.")
+    };
+    if interrupted() {
+        return Err(Error::new("Interrupted"));
+    }
+    let mut child = spawn(cwd, arguments, Stdio::piped(), Stdio::null())?;
+    let mut input = child.stdin.take().expect("piped stdin");
+    let mut output = child.stdout.take().expect("piped stdout");
+    let handshake = thread::spawn(move || {
+        input.write_all(&request)?;
+        let mut response = vec![0; expected.len()];
+        output.read_exact(&mut response)?;
+        Ok::<_, std::io::Error>((input, output, response))
+    });
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !handshake.is_finished() {
+        if interrupted() || Instant::now() >= deadline {
+            terminate_prepared(&mut child)?;
+            return Err(error());
+        }
+        thread::sleep(POLL_INTERVAL);
+    }
+    match handshake.join() {
+        Ok(Ok((mut input, _output, response))) if response == expected && !interrupted() => {
+            let result = action().and_then(|()| {
+                if let Some(commit) = commit {
+                    if interrupted() {
+                        return Err(Error::new("Interrupted"));
+                    }
+                    input.write_all(commit)?;
+                }
+                Ok(())
+            });
+            drop(input);
+            let shutdown = reap_prepared(&mut child);
+            result.map(|()| PreparedAction { shutdown })
+        }
+        _ => {
+            let _ = reap_prepared(&mut child);
+            Err(error())
+        }
+    }
+}
+
+fn wait_for_prepared_exit(child: &Child) -> Result<bool> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if exited_without_reaping(child)? {
+            return Ok(true);
+        }
+        if Instant::now() >= deadline {
+            return Ok(false);
+        }
+        thread::sleep(POLL_INTERVAL);
+    }
+}
+
+fn terminate_prepared(child: &mut Child) -> Result<()> {
+    // Git may hold a ref lock while a prepared-phase hook delays the acknowledgment.
+    // SIGTERM gives Git's lockfile cleanup a chance to run before any SIGKILL.
+    if signal_group(child, libc::SIGTERM).is_ok() && wait_for_prepared_exit(child).unwrap_or(false)
+    {
+        reap_group(child)?;
+        return Ok(());
+    }
+    terminate_group(child)
+}
+
+fn reap_prepared(child: &mut Child) -> Result<()> {
+    if !wait_for_prepared_exit(child).unwrap_or(false) {
+        terminate_prepared(child)?;
+        return Err(Error::new(
+            "Could not release the Git ref lock. Inspect wt list before retrying.",
+        ));
+    }
+    if !reap_group(child)?.success() {
+        return Err(Error::new(
+            "Git did not release the ref lock normally. Inspect wt list before retrying.",
+        ));
+    }
+    Ok(())
+}
+
+fn spawn(cwd: &Path, arguments: &[&str], stdin: Stdio, stderr: Stdio) -> Result<Child> {
     if arguments.iter().any(|argument| !text::encodable(argument)) {
         return Err(Error::new(
             "Could not encode command argument; no further action taken.",
@@ -102,8 +200,9 @@ fn spawn(cwd: &Path, arguments: &[&str]) -> Result<Child> {
         .env_remove("GIT_INDEX_FILE")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GCM_INTERACTIVE", "never")
+        .stdin(stdin)
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stderr(stderr)
         .process_group(0)
         .spawn()
         .map_err(|error| {
@@ -155,8 +254,12 @@ fn exited_without_reaping(child: &Child) -> Result<bool> {
 }
 
 fn stop_group(child: &Child) -> Result<()> {
+    signal_group(child, libc::SIGKILL)
+}
+
+fn signal_group(child: &Child, signal: libc::c_int) -> Result<()> {
     let group = -(child.id() as i32);
-    if unsafe { libc::kill(group, libc::SIGKILL) } == 0 {
+    if unsafe { libc::kill(group, signal) } == 0 {
         return Ok(());
     }
     let error = std::io::Error::last_os_error().raw_os_error();
@@ -176,12 +279,16 @@ fn stop_group(child: &Child) -> Result<()> {
     ))
 }
 
-fn terminate_group(child: &mut Child) -> Result<()> {
+fn reap_group(child: &mut Child) -> Result<std::process::ExitStatus> {
     // Also reap on failed group signaling; never return with an owned leader alive.
     let stopped = stop_group(child);
     let reaped = child.wait();
     stopped?;
-    reaped?;
+    Ok(reaped?)
+}
+
+fn terminate_group(child: &mut Child) -> Result<()> {
+    reap_group(child)?;
     Ok(())
 }
 

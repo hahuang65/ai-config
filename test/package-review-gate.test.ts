@@ -3,8 +3,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dir, "..");
-const piRuntimeCommand = "bun test --concurrent --max-concurrency=2 test/package-worktree.test.ts";
-const claudeRuntimeCommand = "bun test --concurrent --max-concurrency=2 test/package-claude-worktree-runtime.test.ts";
 
 test("build and verification allow locked Cargo dependency fetching without provisioning tools", () => {
   for (const target of ["build", "lint", "test"]) {
@@ -76,7 +74,7 @@ test("reviewer process fixtures are built for tests but not production builds", 
     expect(preview.exitCode, preview.stderr.toString()).toBe(0);
     const commands = preview.stdout.toString().split("\n");
     expect(commands.filter(line => line === fixture)).toHaveLength(1);
-    const firstTest = commands.findIndex(line => line.startsWith("bun test ") || line.startsWith("cargo test "));
+    const firstTest = commands.findIndex(line => line.includes("bun test ") || line.startsWith("cargo test "));
     expect(commands.indexOf(fixture)).toBeLessThan(firstTest);
   }
   const production = Bun.spawnSync(["make", "-n", "build"], { cwd: root, stdout: "pipe", stderr: "pipe" });
@@ -164,9 +162,7 @@ test("package gates run every Bun file once and isolate bounded native runtime c
     const preview = Bun.spawnSync(["make", "-n", ...targets], { cwd: root, stdout: "pipe", stderr: "pipe" });
     expect(preview.exitCode, preview.stderr.toString()).toBe(0);
     const commands = bunCommands(preview.stdout.toString());
-    expect(commands).toHaveLength(6);
-    expect(commands[4]).toBe(piRuntimeCommand);
-    expect(commands[5]).toBe(claudeRuntimeCommand);
+    expect(commands).toHaveLength(4);
     for (const command of commands.slice(0, 2)) {
       expect(command).not.toContain("test/package-install-");
       expect(command).not.toContain("test/package-worktree.test.ts");
@@ -186,7 +182,7 @@ test("package gates run every Bun file once and isolate bounded native runtime c
 test("focused targets run only their selected suite and full test runs each suite once", () => {
   const suites = {
     "test-package": ["make --no-print-directory -f test/packages.mk ",
-      "make --no-print-directory -f test/installers.mk ", piRuntimeCommand, claudeRuntimeCommand],
+      "make --no-print-directory -f test/installers.mk "],
     "test-worktree": ["cargo test --locked --manifest-path tools/worktree/Cargo.toml", "python -m unittest discover -s tools/worktree/tests -p parallel_runner_tests.py -v", "python tools/worktree/tests/rust_parity.py"],
     "test-worklog": ["cargo test --locked --manifest-path tools/worklog/Cargo.toml"],
     "test-artifact": ["cargo test --locked --manifest-path tools/artifact-review/Cargo.toml"],
@@ -219,7 +215,7 @@ test("combined focused targets share builds within one invocation without cachin
       expect(commands.filter(line => line === `cargo build --locked --release --manifest-path tools/${tool}/Cargo.toml`).length).toBe(1);
     }
     expect(commands.filter(line => line === "cargo build --locked --manifest-path tools/evaluation/Cargo.toml").length).toBe(1);
-    expect(commands.some(line => line.startsWith("bun test "))).toBe(true);
+    expect(commands.some(line => line.includes("bun test "))).toBe(true);
     expect(commands).toContain("cargo test --locked --manifest-path tools/evaluation/Cargo.toml --lib --tests");
   }
 });

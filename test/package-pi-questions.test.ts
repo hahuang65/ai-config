@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { installedSdkFile } from "./fixtures/installed-pi-sdk";
+import { installedAiFile, installedSdkFile } from "./fixtures/installed-pi-sdk";
 
 const question = { question: "Which storage approach?", options: [
   { label: "SQLite", description: "Simple local storage; one writer." },
@@ -16,19 +16,20 @@ const invalidQuestions = [
   { ...question, options: [question.options[0]] }, { ...question, options: Array(5).fill(question.options[0]) },
   { ...question, options: [{ label: "Missing trade-off" }, question.options[1]] },
   { ...question, multiSelect: true }, { ...question, notes: "Unrequested feature" },
-];
+].map(item => ({ questions: [item] }));
 
 function ask(scenario: Record<string, unknown> = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "pi-questions-")));
   try {
     const extensions = join(root, "home/.pi/agent/extensions");
     mkdirSync(extensions, { recursive: true });
-    writeFileSync(join(root, "scenario.json"), JSON.stringify({ input: question, ...scenario }));
+    writeFileSync(join(root, "scenario.json"), JSON.stringify({ input: { questions: [question] }, ...scenario }));
     const manifest = JSON.parse(readFileSync(new URL("../manifest.json", import.meta.url), "utf8"));
     const link = manifest.links.find((entry: { destination: string }) => entry.destination === ".pi/agent/extensions/ask-user-question.ts");
     if (link) symlinkSync(fileURLToPath(new URL(`../${link.target}`, import.meta.url)), join(extensions, "ask-user-question.ts"));
+    const sdk = installedSdkFile();
     const run = Bun.spawnSync(["node", fileURLToPath(new URL("./fixtures/pi-questions.mjs", import.meta.url)),
-      installedSdkFile(), root, join(root, "scenario.json")], { cwd: root, timeout: processTimeoutMs,
+      sdk, root, join(root, "scenario.json"), ...(scenario.anthropicInputs ? [installedAiFile(sdk)] : [])], { cwd: root, timeout: processTimeoutMs,
       env: { HOME: join(root, "home"), PATH: process.env.PATH, PI_CODING_AGENT_DIR: join(root, "home/.pi/agent"), PI_OFFLINE: "1" },
       stdout: "pipe", stderr: "pipe" });
     expect(run.exitCode, run.stderr.toString()).toBe(0);
@@ -38,7 +39,7 @@ function ask(scenario: Record<string, unknown> = {}) {
 
 test("the shipped Pi question bundle matches its reviewed source", async () => {
   const build = await Bun.build({ entrypoints: [fileURLToPath(new URL("../harnesses/pi/ask-user-question.ts", import.meta.url))],
-    target: "node", format: "esm", external: ["@earendil-works/pi-coding-agent", "typebox"] });
+    target: "node", format: "esm", external: ["@earendil-works/pi-coding-agent", "@earendil-works/pi-tui", "typebox"] });
   expect(build.success, JSON.stringify(build.logs)).toBe(true);
   expect(await build.outputs[0].text()).toBe(readFileSync(new URL("../harnesses/pi/ask-user-question.bundle.ts", import.meta.url), "utf8"));
 });
@@ -50,6 +51,40 @@ test("the public schema bounds questions and choices without accepting questionn
     expect(result.dialogs).toEqual([]);
   }
 }, (invalidQuestions.length + 1) * processTimeoutMs);
+
+const batch = { questions: [question, { ...question, question: "Which task should go first?" }] };
+
+test("the Anthropic request declares one input shape for a single question or a batch", () => {
+  const open = { question: "What should this be called?" };
+  const valid = [{ questions: [open] }, { questions: [question] }, batch, { questions: Array(4).fill(question) }];
+  const invalid = [{}, question, { ...batch, question: open.question }, { questions: [] },
+    { questions: Array(5).fill(question) }, { questions: [question, open] },
+    { questions: [{ ...question, options: [question.options[0]] }] }];
+  const inputs = [...valid, ...invalid];
+  const { anthropic } = ask({ anthropicInputs: inputs });
+  expect(anthropic.schema).toMatchObject({ type: "object", properties: { questions: expect.any(Object) },
+    required: ["questions"], additionalProperties: false });
+  for (const [index, input] of inputs.entries()) {
+    expect(anthropic.accepts[index], JSON.stringify(input)).toBe(index < valid.length);
+  }
+});
+
+test("batch questions return one answer or a chat deferral per question", () => {
+  const run = ask({ input: batch, mode: "rpc", choices: [0, 2] });
+  expect(run.dialogs).toHaveLength(2);
+  expect(run.dialogs[1].options[2]).toBe("Follow up with chat");
+  expect(run.result.structuredContent).toEqual({ status: "answered", answers: [
+    { question: question.question, answer: { kind: "choice", index: 0, label: "SQLite" } },
+    { question: batch.questions[1].question, answer: { kind: "follow_up" } },
+  ] });
+});
+
+test("a terminal batch renders a per-question chat checkbox and submits the batch", () => {
+  const run = ask({ input: batch, keys: ["enter", "down", "down", "enter", "enter"] });
+  expect(run.dialogs[0].lines.join("\n")).toContain("[ ] Follow up with chat");
+  expect(run.result.structuredContent.answers.map(({ answer }: { answer: { kind: string } }) => answer.kind))
+    .toEqual(["choice", "follow_up"]);
+});
 
 test("the installed Pi question tool shows trade-offs and returns a model-only single choice", () => {
   const result = ask();
@@ -63,13 +98,7 @@ test("the installed Pi question tool shows trade-offs and returns a model-only s
   expect(result.result.structuredContent).toEqual({ status: "answered", question: question.question,
     answer: { kind: "choice", index: 0, label: "SQLite" } });
   expect(JSON.parse(result.result.content[0].text)).toEqual(result.result.structuredContent);
-});
-
-test("a terminal question uses its native dialog without publishing status events", () => {
-  const result = ask();
-  expect(result.dialogs.map((dialog: { method: string }) => dialog.method)).toEqual(["select"]);
   expect(result.publishedEvents).toEqual([]);
-  expect(result.result.structuredContent.status).toBe("answered");
 });
 
 test("dismissing either native dialog returns cancelled without an answer", () => {
@@ -107,7 +136,7 @@ test("a failing UI returns unavailable without leaking private exception details
 });
 
 test("an open question needs no artificial choices and uses native text input", () => {
-  const result = ask({ input: { question: "What should this be called?" }, text: "Workspace" });
+  const result = ask({ input: { questions: [{ question: "What should this be called?" }] }, text: "Workspace" });
   expect(result.dialogs.map((dialog: { method: string }) => dialog.method)).toEqual(["input"]);
   expect(result.publishedEvents).toEqual([]);
   expect(result.result.structuredContent).toEqual({ status: "answered", question: "What should this be called?",
@@ -141,7 +170,7 @@ test("model-provided terminal controls cannot reach the native dialog", () => {
   const input = { question: "Pick \u001b[31mstorage\u009b31m", options: [
     { label: "\u001b]52;c;QQ==\u0007SQLite", description: "Local\u009b31m only" }, question.options[1],
   ] };
-  const result = ask({ input });
+  const result = ask({ input: { questions: [input] } });
   const dialog = result.dialogs[0];
   expect(dialog.title + dialog.options.join(" ")).not.toMatch(/[\u001b\u0007\u009b]/);
   expect(result.result.content[0].text).not.toMatch(/[\u001b\u0007\u009b]/);

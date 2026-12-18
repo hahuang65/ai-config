@@ -50,32 +50,13 @@ An unimplemented mandatory safety boundary blocks admission.
 - [ ] Update the policy coverage matrix with tier, evidence and every non-floor gap.
   Document alternate-tool, MCP, script, race and same-user limitations rather than claiming sandbox protection.
 
-## 4. Implement native task conversations
+## 4. Use shared worktree navigation
 
-Follow the complete [WT transition contract](worktree-transitions.md).
-A child shell `cd`, printed path, or new subprocess does not move the current harness session.
+Follow [WT navigation and handoff](worktree-transitions.md). A child shell, printed path, or subprocess does not move the current harness session.
 
-- [ ] Reuse the shared WT CLI/client and exact managed task identity; do not introduce another lifecycle manager.
-- [ ] Implement new-task carry and existing-task resume through the host's native parent-session transport.
-  Save only harness-specific conversation references in Git administrative metadata, never transcripts or converted histories.
-- [ ] Preserve the selected branch and compaction history on carry; resume the exact saved conversation on entry.
-  Never replace a saved task conversation with the incoming session.
-- [ ] Verify actual host cwd, session cwd, repository, named task branch and selected conversation before allowing destination writes.
-  Refresh destination tools/context through native lifecycle, not manual instruction copying.
-- [ ] Refuse dirty source state, branch drift, invalid/missing references, explicit Git locks and wrong destinations without stash/move/reset workarounds.
-  Saved references are not exclusive session ownership; do not add PID claims, heartbeats or session locks.
-- [ ] Implement leave as verified native return carrying the current conversation without cleanup.
-  Implement authorized cleanup only after safety check, verified return to primary and repeated safety check.
-  Report integration, return, worktree removal and local branch removal separately on partial failure.
-- [ ] Reuse `[WT continuation v1]` exactly once after successful verification, using either the active native loop or a fresh destination turn, never both.
-  No continuation on preparation, cancellation, failure, no-op, ordinary startup, manual restore or history replay.
-- [ ] Prove cleanup precedes any bundled-cleanup continuation and failed cleanup schedules none.
-  Do not synthesize terminal input or let a success notification stand in for an actual destination model turn.
-- [ ] Document supported modes, task-name syntax and manual fallbacks for missing native APIs.
-  A host unable to initiate verified continuation must state the exact resume/continue step instead of claiming automatic support.
-- [ ] Add bounded native-runtime tests with disposable repositories, histories and synthetic providers.
-  Inspect actual destination requests, instructions, tools, history and continuation counts for new/enter/leave/clean plus failure/replay cases.
-  List human-only smoke checks separately.
+- [ ] Reuse `wt` for Git operations, not a second lifecycle manager.
+- [ ] Open and verify the actual task checkout before editing. A dirty original checkout stays untouched. Use `handoff` and `pickup` for context when needed.
+- [ ] Leave the selected checkout before authorized cleanup or explicit abandonment. Report integration and removal separately when one fails.
 
 ## 5. Supply language and presentation integrations
 
@@ -94,17 +75,15 @@ A child shell `cd`, printed path, or new subprocess does not move the current ha
 
 ## 6. Preserve workflows, review and authority
 
-- [ ] Route planning, specifications, mockups, coaching, implementation, commits, handoffs, domain documentation, Worklog and review through the existing shared skills.
-  Preserve each artifact's scope-specific approval, not a new global approval gate or resurrected build pipeline.
+- [ ] Use the shared development and documentation guidance in plain chat. Keep specialized skills available when they help, including specifications, commits, handoffs, Worklog, and review.
+  Preserve artifact-specific approval, not a new global approval gate or resurrected build pipeline.
 - [ ] Support useful requirements clarification through native question dialogs when available, otherwise ordinary chat.
   Preserve explicit cancellation/unavailability and the [clarification boundaries](clarification.md), never substitute question answers for artifact approval, action authorization, or coaching ownership.
-- [ ] Prefer native task-list tools for optional [session checklists](session-checklist.md), otherwise provide a small adapter or ordinary-chat fallback.
-  Keep progress separate from Worklog, approvals, and ownership; test current-branch replay, reload/resume/compaction, native task carry, and supported UI modes.
+- [ ] Use optional chat or Worklog checklists. Do not require a native task-list extension.
 - [ ] Expose explicit deliver/rebase compositions with their current authorization boundaries.
   Never turn delivery/rebase into implicit publication, provider review, push or unsafe cleanup.
-  Commits always run required checks; delivery may reuse only proven verification for the unchanged exact revision and matching check inputs.
-  A real rebase requires fresh checks before integration; a needed authorized review may overlap independent checks without duplicating a current review.
-- [ ] Use WL's existing private store and project identity across worktrees; no native-task substitution, old-history import, automatic scheduling or store switch after an empty query.
+  Commits always run required checks. Delivery may reuse proven checks when the tested files and other relevant inputs are unchanged.
+- [ ] Use the shared global WL task list and project linking across worktrees. Do not import old history or use host tasks as a second store.
 - [ ] Use local context files and Markdown ADRs in every project and linked worktree, following the [documentation rule](../rules/documentation.md).
   Preserve A5 classification from effective global/system configuration and keep A5 documentation private under the [A5 rule](../rules/a5.md).
   Do not let project-local configuration self-grant A5 status or introduce external documentation destinations.

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { installFixture, installerScenarioGuard } from "./fixtures/install-script";
 
@@ -23,7 +23,7 @@ function previousSkillPackage(source: string) {
   renameSync(join(source, "skills/worklog"), join(source, "skills/work-log"));
   writeFileSync(join(source, "skills/work-log/SKILL.md"), skill.replace("name: worklog\n", "name: work-log\n"));
   writeFileSync(manifestFile, JSON.stringify(manifest));
-  writeFileSync(catalogueFile, catalogue.replace('"visualize", "worklog", "worktree"', '"visualize", "work-log", "worktree"'));
+  writeFileSync(catalogueFile, catalogue.replace('"spec", "worklog", "worktree"', '"spec", "work-log", "worktree"'));
   return () => {
     renameSync(join(source, "skills/work-log"), join(source, "skills/worklog"));
     writeFileSync(skillFile, skill);
@@ -123,41 +123,39 @@ for (const root of skillRoots) {
   }, installerScenarioGuard(2));
 }
 
-test("recorded upgrades add Worklog capture without changing personal settings or extensions", () => {
+test("retiring the owned Worklog adapter leaves personal resources and data in place", () => {
   const setup = installFixture();
   try {
     const initial = setup.run();
     expect(initial.status, initial.stderr).toBe(0);
     const recordFile = join(setup.home, ".local/state/ai-config/installation.json");
     const record = JSON.parse(readFileSync(recordFile, "utf8"));
-    expect(record.links).toContainEqual({ destination, target });
-    record.links = record.links.filter((link: { destination: string }) => link.destination !== destination);
+    record.links.push({ destination, target });
     writeFileSync(recordFile, JSON.stringify(record));
-    unlinkSync(join(setup.home, destination));
-    const settingsFile = join(setup.home, ".pi/agent/settings.json");
-    const settings = { ...JSON.parse(readFileSync(settingsFile, "utf8")), defaultModel: "personal",
-      defaultTools: ["read"], extensions: ["./extensions/personal.ts"] };
-    writeFileSync(settingsFile, JSON.stringify(settings));
+    symlinkSync(join(setup.source, target), join(setup.home, destination));
     const personal = join(setup.home, ".pi/agent/extensions/personal.ts");
     writeFileSync(personal, "export default function () {}\n");
+    const legacyData = join(setup.home, ".worklog/events/old.json");
+    mkdirSync(dirname(legacyData), { recursive: true });
+    writeFileSync(legacyData, "old data");
     const result = setup.run();
     expect(result.status, result.stderr).toBe(0);
-    expect(readlinkSync(join(setup.home, destination))).toBe(join(setup.source, target));
-    expect(JSON.parse(readFileSync(settingsFile, "utf8"))).toEqual(settings);
+    expect(lstatSync(join(setup.home, destination), { throwIfNoEntry: false })).toBeUndefined();
     expect(readFileSync(personal, "utf8")).toBe("export default function () {}\n");
-    expect(JSON.parse(readFileSync(recordFile, "utf8")).links).toContainEqual({ destination, target });
+    expect(readFileSync(legacyData, "utf8")).toBe("old data");
+    expect(JSON.parse(readFileSync(recordFile, "utf8")).links).not.toContainEqual({ destination, target });
   } finally { setup.clean(); }
 }, installerScenarioGuard(2));
 
-test("the installer refuses an unowned matching Worklog extension instead of adopting it", () => {
+test("a personal extension at the retired Worklog destination remains unowned", () => {
   const setup = installFixture();
   try {
     const file = join(setup.home, destination);
-    const content = readFileSync(join(setup.source, target), "utf8");
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, content);
-    expect(setup.run().status).not.toBe(0);
-    expect(readFileSync(file, "utf8")).toBe(content);
-    expect(existsSync(join(setup.home, ".local/state/ai-config/installation.json"))).toBe(false);
+    writeFileSync(file, "personal extension");
+    expect(setup.run().status).toBe(0);
+    expect(readFileSync(file, "utf8")).toBe("personal extension");
+    const record = JSON.parse(readFileSync(join(setup.home, ".local/state/ai-config/installation.json"), "utf8"));
+    expect(record.links).not.toContainEqual({ destination, target });
   } finally { setup.clean(); }
 }, installerScenarioGuard(1));

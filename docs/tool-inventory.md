@@ -1,6 +1,10 @@
 # Tool inventory
 
-## Approved replacement — implementation in progress
+## Current scope
+
+See the [harness contracts](harness-contracts.md) for current owned resources. Worklog uses a fresh [global task store](../tools/worklog/docs/cli.md). Worktree navigation is CLI-first and uses handoff/pickup rather than native conversation binding. The snapshots below retain earlier package observations.
+
+## Earlier executable pruning
 
 The user selected a smaller executable surface after reviewing the baseline below.
 Public commands remain symlinks to built binaries in the installed source, preserving visible provenance; private helpers remain in that source with no shell PATH aliases.

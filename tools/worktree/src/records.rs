@@ -113,6 +113,14 @@ impl Repository {
     }
 
     pub fn selected(&self, task: &str) -> Result<Entry> {
+        self.select(task, false)
+    }
+
+    pub fn selected_allow_rebase(&self, task: &str) -> Result<Entry> {
+        self.select(task, true)
+    }
+
+    fn select(&self, task: &str, allow_rebase: bool) -> Result<Entry> {
         let mut matches: Vec<_> = self
             .entries()?
             .into_iter()
@@ -123,14 +131,25 @@ impl Repository {
                 "No managed worktree named {task}. Use wt list to see available tasks."
             )));
         }
-        let entry = matches.pop().expect("one entry");
-        let metadata = self.metadata(&text::pathbuf(&entry.path))?.ok_or_else(|| Error::new("The worktree changed during cleanup. Nothing was removed; retry after activity stops."))?;
-        if entry.branch != metadata.branch {
-            return Err(Error::new(
-                "The worktree branch changed since creation. Restore its original branch before using wt.",
-            ));
+        let mut entry = matches.pop().expect("one entry");
+        let path = text::pathbuf(&entry.path);
+        let metadata = self.metadata(&path)?.ok_or_else(|| {
+            Error::new("The selected worktree changed. Retry after activity stops.")
+        })?;
+        if entry.branch == metadata.branch {
+            return Ok(entry);
         }
-        Ok(entry)
+        if allow_rebase
+            && entry.branch.is_empty()
+            && git::rebase_branch(&path)?.as_deref()
+                == Some(&format!("refs/heads/{}", metadata.branch))
+        {
+            entry.branch = metadata.branch;
+            return Ok(entry);
+        }
+        Err(Error::new(
+            "The worktree branch changed since creation. Restore its original branch before using wt.",
+        ))
     }
 }
 

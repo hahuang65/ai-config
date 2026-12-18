@@ -9,7 +9,5 @@ mod completions;
 mod local_links;
 #[path = "support/repository.rs"]
 mod repository;
-#[path = "cases/sessions.rs"]
-mod sessions;
 #[path = "cases/shell.rs"]
 mod shell;

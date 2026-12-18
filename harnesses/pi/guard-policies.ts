@@ -9,6 +9,14 @@ import { nativeScopeEvidence } from "./scope-clarifications";
 type HomeSource = { environmentHome?: string; platformHome: string };
 const UNSAFE_HOME = "Refused — a safe absolute home directory could not be established for guard evaluation.";
 
+function writtenContent(tool: string, input: Record<string, unknown>): string | undefined {
+  const raw = input.content ?? input.new_string;
+  const content = raw == null ? undefined : String(raw);
+  if (tool !== "edit" || !Array.isArray(input.edits)) return content;
+  const replacements = input.edits.map(edit => edit?.newText).filter(text => typeof text === "string");
+  return [content ?? "", ...replacements].join("\n");
+}
+
 export function createGuardPoliciesExtension(homeSource: HomeSource) {
   return function guardPolicies(pi: ExtensionAPI): void {
     const home = resolveGuardHome(homeSource.environmentHome, homeSource.platformHome);
@@ -21,14 +29,13 @@ export function createGuardPoliciesExtension(homeSource: HomeSource) {
       const input = event.input ?? {};
       const tool = String(event.toolName ?? "").toLowerCase();
       const rawPath = input.path ?? input.file_path;
-      const rawContent = input.content ?? input.new_string;
       if (input.command != null) await initializeShellParser();
       const call = {
         tool,
         command: input.command != null ? String(input.command) : undefined,
         path: rawPath != null ? String(rawPath) : undefined,
         pattern: tool === "glob" && input.pattern != null ? String(input.pattern) : undefined,
-        content: rawContent != null ? String(rawContent) : undefined,
+        content: writtenContent(tool, input),
         cwd: ctx?.cwd,
         home,
       };

@@ -34,9 +34,7 @@ Use the current checkout; do not change worktrees or accept an arbitrary checkou
    Record the exact verified commit and checkout, commands, successful results, and relevant configuration/toolchain state for possible delivery reuse.
    Commit success alone is not proof that required checks ran or that their tested working source matched the committed source.
    If uncommitted changes or unknown hook behavior prevent that proof, report verification as uncertain rather than reusable.
-   For active work, use `worklog list --state open --all --json` from the current checkout to find one strong matching task in its project; the default list omits open tasks after the first 20.
-   If there is one match, use `worklog commit --task <id> --hash <hash> --subject <subject> --json` to record the commit without completing the task.
-   If the full list is too large to inspect safely, report that the checkpoint is unverified; do not guess a task ID, switch stores, or write to a different project.
+   For a tracked Worklog task with a known ID, record the commit as `wl progress ID 'Committed HASH: SUBJECT' --json`. Do not guess a matching task or infer completion from a commit.
    If recording fails, report it; never repeat or undo a successful commit to repair the log.
 
 A commit does not by itself complete the work item.

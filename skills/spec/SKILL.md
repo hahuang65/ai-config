@@ -5,7 +5,7 @@ description: Write a concise HTML specification grounded in the discussion and c
 
 # Spec
 
-Use a spec when a written description will help; small changes do not require one.
+Use a spec when several tasks need a shared behavior contract or worked examples would prevent a costly misunderstanding. Use a Worklog task or chat when it is enough. Link to a separate spec from its tasks, rather than duplicating it.
 For substantial work, an optional session checklist can track research, drafting, and review using available native task-list tools or ordinary chat.
 Track progress rather than copying the specification into a second model; checklist completion is not whole-document approval.
 Read the relevant local context files, ADRs, and code.
@@ -14,10 +14,9 @@ Ask targeted questions when essential intent is missing.
 Use an available structured-question tool for requirements choices, with trade-offs, a recommendation, and a free-text alternative.
 Use ordinary chat when the tool is absent or unavailable.
 These answers are clarification, not whole-document approval.
-Use [model-domain](../model-domain/SKILL.md) if the discussion exposes a domain ambiguity or significant architecture choice.
+Use the shared `documentation.md` rule for domain terms and significant architecture choices.
 
-Write one semantic HTML file using the project's artifact convention, otherwise `docs/features/<feature-name>/spec.html`.
-The HTML is the spec; do not maintain a Markdown companion or hidden duplicate model.
+Write one spec in the project's normal format. Use semantic HTML when browser feedback or a diagram is useful. Do not keep a parallel Markdown or HTML copy.
 Use plain language and a readable layout with clear headings and stable section identifiers.
 Include only what helps the reader:
 
@@ -30,8 +29,7 @@ Include only what helps the reader:
 
 Keep examples and file paths when they clarify the design.
 Do not bury uncertainty or make unsupported promises.
-Use [review-artifact](../review-artifact/SKILL.md) for element feedback, general comments, and explicit whole-document approval.
-Apply feedback to the same file so the open view stays current.
+Use [review-artifact](../review-artifact/SKILL.md) for browser feedback when useful, or for explicit whole-document approval when requested. Optional diagrams can use its renderer. Apply feedback to the same file.
 If the review tool is unavailable, report that limit and do not claim a browser review or approval occurred.
 
 Approval covers the reviewed spec, not automatic implementation, task creation, or delivery.

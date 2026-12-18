@@ -28,7 +28,7 @@ test("the rebase skill stays thin and has only local, resolvable dependencies", 
     expect(content).not.toMatch(/Orchard|agentmemory|review:submit|<form|~\/\.dotfiles/);
     for (const match of content.matchAll(/\]\(([^)#]+\.md)(?:#[^)]*)?\)/g)) {
       const target = resolve(dirname(path), match[1]);
-      expect(target.startsWith(`${root}/skills/`)).toBe(true);
+      expect(target.startsWith(`${root}/skills/`) || target === join(root, "commands/deliver.md")).toBe(true);
       expect(readFileSync(target, "utf8").length).toBeGreaterThan(0);
     }
   }
@@ -54,11 +54,25 @@ test("resolution preserves intent and unrelated state instead of choosing a side
   ]);
 });
 
+test("conflict resolution does not launch a provider review without authorization", () => {
+  const entry = readFileSync(skill, "utf8");
+  const workflow = text();
+  for (const guide of [entry, workflow]) {
+    expect(guide).toContain("only if authorized for this scope");
+    expect(guide).toContain("ask before launching it");
+    expect(guide).toContain("verification is incomplete");
+  }
+});
+
 test("completed rebases still require whole-task review and selected repair ownership", () => {
   requires(text(), [
     /review-change\/SKILL\.md/, /target.*\.\..*(?:tip|HEAD)/i,
     /committed.*uncommitted/i, /unavailable.*incomplete/i,
-    /selected.*repairs/i, /fresh review/i, /coach.*user/i,
+    /selected.*repairs/i, /fresh review/i, /preserve.*user ownership/i,
     /worklog\/SKILL\.md/, /not.*(?:owning|whole).*task.*complete/i,
   ]);
+  const guide = readFileSync(workflow, "utf8");
+  expect(guide).toContain("commands/deliver.md");
+  expect(guide).toContain("proven checks with unchanged inputs");
+  expect(guide).not.toMatch(/use code for|coach when/);
 });

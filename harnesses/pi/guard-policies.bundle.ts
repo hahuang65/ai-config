@@ -5433,6 +5433,15 @@ function nativeScopeEvidence(entries, requestsFor) {
 
 // harnesses/pi/guard-policies.ts
 var UNSAFE_HOME = "Refused — a safe absolute home directory could not be established for guard evaluation.";
+function writtenContent(tool, input) {
+  const raw = input.content ?? input.new_string;
+  const content = raw == null ? undefined : String(raw);
+  if (tool !== "edit" || !Array.isArray(input.edits))
+    return content;
+  const replacements = input.edits.map((edit) => edit?.newText).filter((text2) => typeof text2 === "string");
+  return [content ?? "", ...replacements].join(`
+`);
+}
 function createGuardPoliciesExtension(homeSource) {
   return function guardPolicies(pi) {
     const home = resolveGuardHome(homeSource.environmentHome, homeSource.platformHome);
@@ -5448,7 +5457,6 @@ function createGuardPoliciesExtension(homeSource) {
       const input = event.input ?? {};
       const tool = String(event.toolName ?? "").toLowerCase();
       const rawPath = input.path ?? input.file_path;
-      const rawContent = input.content ?? input.new_string;
       if (input.command != null)
         await initializeShellParser();
       const call = {
@@ -5456,7 +5464,7 @@ function createGuardPoliciesExtension(homeSource) {
         command: input.command != null ? String(input.command) : undefined,
         path: rawPath != null ? String(rawPath) : undefined,
         pattern: tool === "glob" && input.pattern != null ? String(input.pattern) : undefined,
-        content: rawContent != null ? String(rawContent) : undefined,
+        content: writtenContent(tool, input),
         cwd: ctx?.cwd,
         home
       };

@@ -225,7 +225,7 @@ fn prepared_package_refuses_redirected_bootstrap_rules_and_wrong_adapter_targets
 #[test]
 fn catalogue_requires_every_ordinary_harness_resource_link() {
     for destination in [
-        ".claude/skills/plan",
+        ".claude/skills/spec",
         ".pi/agent/skills/worklog",
         ".claude/agents/api-designer.md",
         ".pi/agent/agents/fact-checker.md",

@@ -16,12 +16,15 @@ def current_rust_help(output):
     return output.replace(
         "Remove integrated, clean tasks; ignored files are\n                        disposable",
         "Remove integrated tasks; preserve private docs first").replace(
-        "{new,enter,list,clean}", "{new,enter,leave,list,clean}").replace(
+        "{new,enter,list,clean}", "{new,enter,leave,list,clean,abandon}").replace(
+        "Create, resume, and safely remove task worktrees.", "Create, find, and remove task worktrees.").replace(
+        "Remove integrated tasks; preserve private docs first\n", "Remove integrated tasks; preserve private docs first\n"
+        "    abandon             Discard one task checkout and its local branch\n").replace(
         "    list                List this project's worktrees without network access",
         "    leave               Print this repository's primary checkout path\n"
         "    list                List this project's worktrees without network access").replace(
         "(choose from 'new', 'enter', 'list', 'clean')",
-        "(choose from 'new', 'enter', 'leave', 'list', 'clean')")
+        "(choose from 'new', 'enter', 'leave', 'list', 'clean', 'abandon')")
 
 
 class RustFixture(test_remote.GitFixture):

@@ -53,6 +53,17 @@ const { modelRuntime, model } = await transitionModel(sdk, aiFile, request => {
     tools: ai.getCurrentTools(request.messages).map(tool => tool.name), messages: request.messages });
   if (mode === "guard-probe" && requests.length <= 2) return { tool: "read",
     input: { path: requests.length === 1 ? "README.md" : ".aws/credentials" } };
+  if (mode === "write-task") {
+    const path = "implemented.txt";
+    if (requests.length === 1) return { tool: "write", input: { path, content: "implemented\nsentinel\n" } };
+    if (requests.length === 2) return { tool: "bash", input: { command: "test -f implemented.txt" } };
+    if (requests.length === 3) return { tool: "edit", input: { path, edits: [{ oldText: "implemented", newText: "checked" }] } };
+    if (requests.length === 4) return { tool: "edit", input: { path, edits: [
+      { oldText: "checked", newText: "unexpected" },
+      { oldText: "sentinel", newText: ["-----BEGIN", "PRIVATE KEY-----"].join(" ") },
+    ] } };
+    if (requests.length === 5) return { tool: "read", input: { path: ".aws/credentials" } };
+  }
 });
 const settingsManager = sdk.SettingsManager.inMemory({ cacheWarming: "off", retry: { enabled: false },
   compaction: { enabled: false } });
@@ -75,13 +86,15 @@ try {
     writeFileSync(join(agentDir, "extensions/subagent/config.json"), JSON.stringify({ ...policy, timeoutMs: 120001 }));
   }
   const tool = session.agent.state.tools.find(tool => tool.name === "subagent");
-  const input = { agent: mode === "forbidden-role" ? "change-reviewer" : "api-designer", task: "Propose a read-only contract." };
+  const input = { agent: mode === "forbidden-role" ? "change-reviewer" : mode === "write-task" ? "worker" : "api-designer",
+    task: mode === "write-task" ? "Implement the requested synthetic fixture and check it." : "Propose a read-only contract." };
   if (mode === "forbidden-options") input.worktree = true;
   let result, error;
   try { result = tool && await tool.execute("specialist-test", input); }
   catch (failure) { error = failure.message; }
+  const output = join(cwd, "implemented.txt");
   console.log(JSON.stringify({ registered: !!tool, errors, requests, result, error,
-    schema: tool?.parameters, executionMode: tool?.executionMode,
+    written: existsSync(output) ? readFileSync(output, "utf8") : undefined, schema: tool?.parameters, executionMode: tool?.executionMode,
     tools: session.agent.state.tools.map(tool => tool.name) }));
 } finally {
   if (session.extensionRunner) await session.extensionRunner.emit({ type: "session_shutdown" });

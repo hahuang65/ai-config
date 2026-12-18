@@ -3,11 +3,10 @@ use std::fs;
 use std::process::Command;
 
 #[test]
-fn shell_installer_loads_a_package_without_an_evaluation_profile_or_herdr() {
+fn shell_installer_loads_a_package_without_an_evaluation_profile() {
     let package = package_fixture::fixture();
     package_fixture::manifest(package.path());
     assert!(!package.path().join("profile").exists());
-    assert!(!package.path().join("herdr").exists());
     let home = tempfile::tempdir().unwrap();
     let root = package.path().canonicalize().unwrap();
     let canonical_home = home.path().canonicalize().unwrap();
@@ -85,7 +84,6 @@ fn public_review_cli_does_not_offer_trial_profile_or_service_installation() {
     let help = String::from_utf8(output.stdout).unwrap();
     assert!(help.contains("Usage: review-change [SUBJECT]"));
     assert!(!help.contains("native-install"));
-    assert!(!help.contains("herdr"));
     assert!(!help.contains("pi-minimal"));
     assert!(!help.contains("install|uninstall"));
 }

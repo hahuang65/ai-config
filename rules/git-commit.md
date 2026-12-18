@@ -6,7 +6,7 @@ description: Read before staging, preparing a commit message, committing, pushin
 
 Stage, commit, push, or deliver only when the current user request explicitly owns that action.
 Never branch, stage, or commit in the `~/.dotfiles` parent repository, which stays on `main`.
-Apply the named task-branch rule independently in each affected submodule.
+Apply the shared checkout guidance independently in each affected submodule.
 Never stage credentials, secrets, `.env` files, or private configuration.
 
 ## Message and scope

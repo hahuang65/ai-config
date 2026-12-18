@@ -47,10 +47,10 @@ test("current domain documentation has no selectable external destination", () =
   for (const path of ["CONTEXT.md", "docs/harness-contracts.md", "docs/new-harness-checklist.md"]) {
     expect(read(path), path).not.toMatch(/Confluence|domain-documentation\.json|per-linked-worktree documentation destination/i);
   }
-  const skillRow = read("docs/harness-contracts.md").split("\n")
-    .find(line => line.startsWith("| [model-domain]"));
-  expect(skillRow).toContain("Local context files and Markdown ADRs");
-  expect(skillRow).toContain("classification affects A5 privacy only");
+  const documentation = read("docs/harness-contracts.md").split("\n")
+    .find(line => line.startsWith("| Domain documentation"));
+  expect(documentation).toContain("local context files and Markdown ADRs");
+  expect(documentation).toContain("effective global/system Git configuration");
 });
 
 test("the readable policy matrix tracks every registry policy and its floor", () => {
@@ -60,6 +60,14 @@ test("the readable policy matrix tracks every registry policy and its floor", ()
   for (const policy of POLICIES) {
     expect(rows).toContain(`| \`${policy.id}\` | ${policy.floor ? "Yes" : "No"} | B | A |`);
   }
+});
+
+test("the worktree guide describes standalone navigation and locks only during mutation", () => {
+  const guide = read("tools/worktree/README.md");
+  expect(guide).toContain("WT takes the operation lock for `new`, `clean`, and `abandon`.");
+  expect(guide).toContain("`enter`, `leave`, and `list` do not acquire it.");
+  expect(guide).toContain("../../docs/worktree-transitions.md");
+  expect(guide).not.toMatch(/`wt session|`\/wt (?:leave|clean)|native transition controls/);
 });
 
 test("contract and checklist source references resolve within the package", () => {

@@ -17,9 +17,6 @@ pub fn main() -> Result<i32> {
     if let Some(result) = crate::completion::dispatch(&values) {
         return result;
     }
-    if values.first().is_some_and(|value| value == "session") {
-        return crate::sessions::main(&values[1..]);
-    }
     let args = match args::parse(values) {
         Parse::Run(args) => args,
         Parse::Exit(code) => return Ok(code),
@@ -44,8 +41,11 @@ pub fn main() -> Result<i32> {
 }
 
 fn execute(repo: &Repository, args: &args::Arguments) -> Result<Value> {
-    if args.command == "leave" {
-        return lifecycle::leave(repo);
+    match args.command.as_str() {
+        "leave" => return lifecycle::leave(repo),
+        "enter" => return lifecycle::enter(repo, args.task.as_deref().expect("required task")),
+        "list" => return lifecycle::list(repo, args.all),
+        _ => (),
     }
     let _lock = git::repository_lock(&repo.common)?;
     match args.command.as_str() {
@@ -55,9 +55,8 @@ fn execute(repo: &Repository, args: &args::Arguments) -> Result<Value> {
             args.base.as_deref(),
             args.local,
         ),
-        "enter" => lifecycle::enter(repo, args.task.as_deref().expect("required task")),
         "clean" => lifecycle::clean(repo, args.task.as_deref(), args.check),
-        "list" => lifecycle::list(repo, args.all),
+        "abandon" => lifecycle::abandon(repo, args.task.as_deref().expect("required task")),
         _ => unreachable!(),
     }
 }

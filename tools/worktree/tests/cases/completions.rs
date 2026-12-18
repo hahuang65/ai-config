@@ -123,7 +123,7 @@ fn candidates(output: Output) -> Vec<String> {
 }
 
 #[test]
-fn enter_and_clean_complete_current_project_managed_task_names() {
+fn entering_cleaning_and_abandoning_complete_current_project_task_names() {
     let shell = Shell::project(&["feature-one", "feature-two", "OtherTask"]);
     assert_eq!(
         candidates(shell.complete(&["enter", "feature-"])),
@@ -132,6 +132,10 @@ fn enter_and_clean_complete_current_project_managed_task_names() {
     assert_eq!(
         candidates(shell.complete(&["clean", "feature-"])),
         ["feature-one", "feature-two"]
+    );
+    assert_eq!(
+        candidates(shell.complete(&["abandon", "Other"])),
+        ["OtherTask"]
     );
     assert_eq!(
         candidates(shell.complete(&["enter", "Other"])),

@@ -24,7 +24,7 @@ test("shell installer catalogue accepts the package and retains recorded old com
 test("shell installer rejects missing required resources and public aliases for private helpers", () => {
   for (const destination of [".claude/CLAUDE.md", ".pi/agent/AGENTS.md", ".claude/hooks/guard.ts",
     ".claude/keybindings.json", ".pi/agent/keybindings.json",
-    ".claude/skills/code", ".pi/agent/agents/fact-checker.md", ".pi/agent/extensions/lsp.ts", ".local/bin/review-change",
+    ".claude/skills/grill", ".pi/agent/agents/fact-checker.md", ".pi/agent/extensions/lsp.ts", ".local/bin/review-change",
     ".local/share/bash-completion/completions/wt", ".local/share/bash-completion/completions/worktree",
     ".local/share/ai-config/bash/wt.bash"]) {
     const value = packageManifest();
@@ -110,7 +110,7 @@ test("shell installer retains permission floors and native guard and task hooks"
 
 test("shell installer refuses overlapping link destinations across an ownership switch", () => {
   const value = packageManifest();
-  value.links.push({ destination: ".claude/skills/code/nested", target: "skills/code" });
+  value.links.push({ destination: ".claude/skills/grill/nested", target: "skills/grill" });
   const result = validate(value, 'link_plan({version:2,source:"/old/source",links:[],settings:[]})');
   expect(result.status).not.toBe(0);
   expect(result.stdout).toBe("");

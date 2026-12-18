@@ -4,7 +4,7 @@
 
 An explicit resolution request authorizes resolving, checking, staging resolved paths, and continuing the already-running rebase, unless the user requested a narrower scope.
 A discussion or inspection request does not authorize those mutations.
-In coach mode, the user owns source and test edits; do not bypass that boundary through another skill or agent.
+If the user owns implementation, preserve user ownership of source and test edits. Do not bypass that boundary through another agent.
 Ask before taking over coached implementation, and verify only when the user says it is ready.
 
 Read the applicable Git, security, and testing rules before their respective actions.
@@ -71,13 +71,14 @@ If Git restores an autostash with conflicts, stop and report the unsupported res
 
 ## Review the completed operation
 
-Run final project checks on the resulting task state.
-Use [review-change](../../review-change/SKILL.md) to review the whole rebased task, not only the last conflict resolution.
+Follow the [delivery rule](../../../commands/deliver.md) for final verification. Reuse proven checks with unchanged inputs. Run checks whose inputs changed or whose prior evidence is missing. Keep required commit checks separate.
+Use [review-change](../../review-change/SKILL.md) only if authorized for this scope. Review the whole rebased task, not only the last conflict resolution.
+If provider review is needed but not authorized, ask before launching it and report that verification is incomplete.
 Use the recorded target tip..resulting task tip for committed task changes, with the recovered intent and decisions as context.
 Cover remaining committed and uncommitted task changes through the tool's separate range and local scopes; do not absorb unrelated edits.
 An unavailable review is incomplete verification, even if Git finished successfully.
-Let the user select findings to repair; use code for selected repairs or coach when the user retains implementation ownership.
-Verify selected repairs and obtain fresh review before claiming the operation is checked.
+Let the user select findings to repair. Continue selected repairs in the current conversation under the shared development guidance. Preserve user ownership if they are implementing the repairs.
+Verify selected repairs and obtain a fresh review within the authorized scope before claiming the operation is checked. Ask if the repair changes the review scope beyond that authorization.
 Any separate repair commit needs separate authorization; continuation permission is not a general commit permission.
 Record the operation outcome through [worklog](../../worklog/SKILL.md), including unresolved limits.
 Do not mark the whole task complete merely because its rebase finished.

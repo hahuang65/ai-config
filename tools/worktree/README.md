@@ -4,7 +4,7 @@ Agents use `worktree`; the installed shell shortcut is `wt`.
 The replacement installer also provides the `worktree` alias for that same Rust executable.
 Compatibility identifiers such as `wt.*`, `WT_ROOT`, and ownership records remain unchanged.
 
-Start each task in its own Git worktree, keep it as long as needed, and remove it after its work is integrated.
+Use a task worktree by default. Create it from a commit without changing source files or requiring a clean source checkout. Keep it until integrated cleanup or explicit abandonment.
 There is no pool, background cleanup, automatic expiry, or dependency installation.
 Orchard is not required and existing Orchard worktrees are left alone.
 
@@ -61,11 +61,10 @@ Initials come from Git's user name unless `wt.initials` is set.
 It never switches or changes files in the main checkout.
 Repository-local `wt.link` entries can opt individual untracked files into [local file links](#local-file-links).
 The executable cannot change its parent shell's directory.
-Use the Bash functions shown above or the harness's native transition controls to change directory.
+Open the printed path in your front end, or use the Bash functions above to change directory in your shell.
 
-`enter` prints an existing managed task's path.
+`enter` prints an existing managed task's path. It does not change files or need a saved session. A paused rebase is navigable when Git identifies the original task branch. See [navigation and handoff](../../docs/worktree-transitions.md).
 An explicitly Git-locked task is not entered by this standalone command; inspect its lock reason before changing that protection.
-Native session transitions do not acquire or release Git locks.
 
 `leave` prints this repository's primary checkout path, including when called from a task subdirectory.
 It never removes a worktree or branch, changes files, or requires unfinished work to be committed.
@@ -83,7 +82,7 @@ The default limit is 50; use `--all` for every worktree.
 `clean` checks all managed tasks, removes eligible ones, and reports why others remain.
 `--check` never copies or removes anything.
 If invoked inside the worktree being removed, cleanup requests a return to the main checkout instead of deleting the current directory.
-Return through the harness's native controls before cleanup; the native cleanup flow can perform both steps under one explicit cleanup or local delivery request.
+Leave the checkout before cleanup, and use handoff and pickup if another session needs context.
 After removing the worktree, WT deletes the local task branch when its exact tip is integrated into the recorded local integration branch.
 For squash and rebase merges, an exact-head merged PR plus synchronized, matching-tree proof also permits branch deletion.
 GitHub-mode cleanup without that local proof still removes only the worktree and retains the branch.
@@ -92,6 +91,8 @@ Successful removal adds `branchRemoved` to JSON output; retained branches includ
 When private docs exist, checks include `docsToPreserve` and successful removal includes `docsPreserved`, both file counts.
 Human output distinguishes planned preservation from verified copies in the primary checkout.
 If branch deletion fails after worktree removal, `cleanupIncomplete` is true and the command exits nonzero, preserving the branch and reporting the partial result.
+
+`abandon TASK` removes the exact worktree and its local branch even if it was never integrated. It discards files inside the checkout, including uncommitted work, and never touches remote branches. Leave the target first. The command respects explicit Git locks. It deletes only the verified task branch tip and reports incomplete removal if the ref moves.
 
 All lifecycle commands support `--json` for protocol-version-1 output.
 Diagnostics stay on standard error.
@@ -122,8 +123,7 @@ Use `command wt enter TASK` or `command worktree enter TASK` to bypass the funct
 Use `command wt leave` to print the primary path without changing directory.
 Use the sourced functions for exact-path navigation.
 Do not put printed paths in command substitution for navigation: Bash removes trailing newlines from the path.
-Machine consumers and harness adapters can keep invoking the executable directly.
-Shell functions cannot change an already-running harness session; use its native transition controls instead.
+Scripts can invoke the executable directly. Shell functions cannot move a running harness session.
 
 The setup command works outside a Git repository and changes no files or settings.
 It is separate from completion setup and supports Bash only.
@@ -298,8 +298,8 @@ A failed post-removal recheck retains the branch and reports partial cleanup.
 GitHub-mode cleanup without synchronized proof retains its existing worktree-only behavior.
 Local mode without either ancestry or synchronized merged-PR proof retains both the worktree and branch.
 
-Modified tracked files, non-ignored untracked files, in-progress Git operations, changed task branches, and locks prevent removal.
-This includes non-ignored untracked docs; cleanup and native return have no docs exception.
+Modified tracked files, non-ignored untracked files, in-progress Git operations, changed task branches, and locks prevent integrated cleanup.
+Non-ignored untracked docs also block cleanup. Leaving the checkout does not require cleaning it.
 Before otherwise-safe removal, WT copies ignored regular `docs/` files into the primary checkout at the same relative paths.
 It skips tracked docs, never overwrites existing files, and verifies copies byte-for-byte.
 An identical existing file is left unchanged; a different file stops cleanup before copying.
@@ -311,27 +311,22 @@ Other ignored files remain disposable; their contents are not inspected for pres
 Use ordinary local checkout directories, not bind-mounted aliases of the task's files.
 Nested submodules or concurrent external Git changes may cause removal to fail; inspect the retained worktree rather than forcing it.
 
-WT serializes `new`, `enter`, `list`, and `clean` with a short-lived OS file lock.
-Read-only `leave` does not create or acquire that lock.
-Git's inventory remains the list of worktrees; a small record in each Git administrative directory identifies WT ownership and the selected integration policy.
-There is no global task database or watcher.
-WT cannot detect every external editor or shell writing into a worktree.
-Stop other work before requesting cleanup.
-WT's `session` protocol stores separate Pi and Claude conversation references, with no session claims, PID tracking, or session locks.
-The harness adapter, not WT, moves or resumes conversations.
-An existing Git lock is explicit protection; inspect its reason before manually running `git worktree unlock PATH`.
-WT does not reclaim locks automatically.
+WT takes the operation lock for `new`, `clean`, and `abandon`.
+The read-only commands `enter`, `leave`, and `list` do not acquire it.
+Git lists the worktrees. A small record in each Git administrative directory identifies WT ownership and the selected integration policy.
+Stop other work in the selected checkout before cleanup or abandonment. WT cannot detect every external editor or shell.
+An explicit Git lock is separate from the operation lock. Inspect its reason before unlocking the worktree.
+WT refuses cleanup or abandonment when the task branch points to another ref instead of directly to a commit.
+Before removing the checkout, WT locks the task ref through Git and checks its exact tip.
+An unavailable ref lock leaves the checkout in place.
+Branch deletion checks the verified tip again and never follows a symbolic ref to another branch.
 
-## Harness sessions
+## Open a task in another session
 
-The AI package installs native Pi and Claude adapters alongside the Rust `wt` and `worktree` commands.
-See [native task transitions](../../docs/worktree-transitions.md) for carrying a conversation into a new task, resuming a saved task, and destination checks.
-`wt session --help` describes the JSON-only adapter protocol.
-Standalone `new` and `enter` still only print paths; they cannot change a running session.
-The harness command `/wt leave` returns to the primary directory with conversation continuity but without removing the task or branch.
-Pi's `/wt clean TASK` verifies a native return before cleanup; Claude uses native `ExitWorktree` with `keep` followed by WT cleanup.
-An explicit local delivery request includes this sequence only after successful integration.
-WT does not alter Herdr configuration or migrate its sessions.
+Open the path from `wt new TASK`, `wt enter TASK`, or `wt leave` in your front end.
+If you have enabled the Bash functions, use `command wt enter TASK` or `command wt leave` to print the path instead of changing directories.
+WT does not bind or move conversations. Use [navigation and handoff](../../docs/worktree-transitions.md) when the new session needs context.
+Leave the task checkout before cleanup or abandonment.
 
 ## Limits and recovery
 

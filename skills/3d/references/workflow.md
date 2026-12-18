@@ -16,7 +16,7 @@ Gather requirements conversationally:
 Do not dump a generic questionnaire.
 Use visible assumptions only when the answer cannot materially change the model.
 Read [FDM design guidance](fdm-design.md) for measurement and print decisions.
-Use [model-domain](../../model-domain/SKILL.md) for agreed domain terms and durable architecture decisions in local context documents.
+Use the shared `documentation.md` rule for agreed domain terms and durable architecture decisions in local context documents.
 Do not replace the product README with a domain document.
 
 ## 2. Resolve the project and CAD engine
