@@ -22,8 +22,20 @@ Reproduce problems with the smallest meaningful case.
 Implement the behavior agreed with the user and follow existing project requirements.
 Keep the implementation as simple and concise as possible without making it harder to understand.
 Reuse code with equivalent behavior rather than duplicating it.
-Do not add branches, fallbacks, or other handling solely for hypothetical edge cases.
-If evidence reveals an important case beyond the agreed scope, confirm the required behavior with the user before adding it.
+
+Design for the project's actual users, environment, and supported workflows.
+Use established conventions and data sources when they already answer the question.
+Before adding, keeping, or optimizing a check, identify what required behavior it protects.
+
+Preserve required behavior even in rare cases.
+Report demonstrated regressions in required behavior regardless of how often they occur.
+
+For safeguards beyond what is required, weigh likelihood under real usage, impact, and recovery cost.
+A personal tool can tolerate an occasional retry that would be disruptive at production scale.
+Do not add or propose optional handling for narrow timing windows or unusual usage unless the expected frequency or a credible serious consequence warrants it.
+Handle material cases within scope without asking when the requirements or project conventions settle the response.
+Ask the user to decide how to handle a case only when it matters in this environment and those sources do not settle the response.
+
 Inspect affected callers, tests, fixtures, configuration, and exports.
 Prefer the first suitable option:
 
