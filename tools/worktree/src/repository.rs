@@ -261,7 +261,7 @@ fn find_base(root: &Path, remote: Option<&str>, names: &git::BranchNames) -> Res
     Ok(base)
 }
 
-fn home() -> Result<PathBuf> {
+pub fn home() -> Result<PathBuf> {
     if let Some(home) = env::var_os("HOME") {
         return Ok(PathBuf::from(home));
     }
@@ -279,7 +279,7 @@ fn home() -> Result<PathBuf> {
     }
 }
 
-fn worktree_root(cwd: &Path, home: &Path) -> Result<PathBuf> {
+pub fn worktree_root(cwd: &Path, home: &Path) -> Result<PathBuf> {
     let setting = env::var_os("WT_ROOT")
         .map(PathBuf::from)
         .unwrap_or_else(|| home.join(".worktrees"));

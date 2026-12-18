@@ -26,11 +26,14 @@ pub fn raw(cwd: &Path, arguments: &[&str]) -> Result<Vec<u8>> {
 }
 
 pub fn path_output(cwd: &Path, arguments: &[&str]) -> Result<PathBuf> {
-    let output = raw(cwd, arguments)?;
+    Ok(text::pathbuf(&decode_path_output(&raw(cwd, arguments)?)?))
+}
+
+fn decode_path_output(output: &[u8]) -> Result<String> {
     let path = output.strip_suffix(b"\n").ok_or_else(|| {
         Error::new("Invalid Git path response; check repository access and state.")
     })?;
-    Ok(text::pathbuf(&text::decode(path)))
+    Ok(text::decode(path))
 }
 
 pub fn unchecked(cwd: &Path, arguments: &[&str]) -> Result<String> {
@@ -114,8 +117,42 @@ pub fn ancestor(cwd: &Path, older: &str, newer: &str) -> Result<bool> {
 }
 
 pub fn inventory(cwd: &Path) -> Result<Vec<BTreeMap<String, String>>> {
-    let output = text::decode(&raw(cwd, &["worktree", "list", "--porcelain", "-z"])?);
-    let mut entries: Vec<_> = output
+    let mut entries = parse_inventory(&raw(cwd, &["worktree", "list", "--porcelain", "-z"])?);
+    resolve_main_checkout(cwd, &mut entries)?;
+    Ok(entries)
+}
+
+const GLOBAL_GIT_TIMEOUT_SECONDS: u64 = 3;
+
+pub fn inventory_at(common: &Path) -> Result<Vec<BTreeMap<String, String>>> {
+    Ok(parse_inventory(&global_git(
+        common,
+        &["worktree", "list", "--porcelain", "-z"],
+    )?))
+}
+
+pub fn main_checkout_at(common: &Path, primary: String) -> Result<String> {
+    if primary != text::path(common) {
+        return Ok(primary);
+    }
+    // Git can report a submodule's administrative directory as its main worktree.
+    let output = global_git(common, &["rev-parse", "--show-toplevel"])?;
+    let checkout = decode_path_output(&output)?;
+    if checkout == primary {
+        return Err(Error::new("Could not identify the main checkout."));
+    }
+    Ok(checkout)
+}
+
+fn global_git(common: &Path, arguments: &[&str]) -> Result<Vec<u8>> {
+    let directory = text::path(common);
+    let mut command = vec!["git", "--no-pager", "--git-dir", &directory];
+    command.extend_from_slice(arguments);
+    Ok(process::run(common, &command, true, GLOBAL_GIT_TIMEOUT_SECONDS)?.raw_stdout)
+}
+
+fn parse_inventory(bytes: &[u8]) -> Vec<BTreeMap<String, String>> {
+    text::decode(bytes)
         .split("\0\0")
         .filter_map(|entry| {
             let fields: BTreeMap<_, _> = entry
@@ -128,9 +165,7 @@ pub fn inventory(cwd: &Path) -> Result<Vec<BTreeMap<String, String>>> {
                 .collect();
             fields.contains_key("worktree").then_some(fields)
         })
-        .collect();
-    resolve_main_checkout(cwd, &mut entries)?;
-    Ok(entries)
+        .collect()
 }
 
 fn resolve_main_checkout(cwd: &Path, entries: &mut [BTreeMap<String, String>]) -> Result<()> {

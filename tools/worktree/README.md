@@ -76,7 +76,20 @@ For a submodule, the main checkout is its working directory, not the administrat
 Listing and return-before-cleanup use that working directory without changing the parent repository.
 A missing main checkout stops the operation; a linked task cannot replace it.
 It does not contact GitHub.
-The default limit is 50; use `--all` for every worktree.
+The default limit is 50; use `--all` for every worktree in the current project.
+
+`wt list --global` works from any directory and groups all registered linked worktrees under `~/.worktrees` (or `WT_ROOT`) by their main checkout.
+WT discovers projects through existing `.repository` ownership markers, then asks Git for the current registrations.
+It includes unmanaged worktrees for those projects if their registered paths are under that root.
+It does not search other directories for projects, need `--all`, or check worktree status.
+Projects without matching paths are omitted.
+
+Use `wt list --global --json` for a protocol-version-1 object with `command: "list"`, `scope: "global"`, and a `projects` array.
+Each project contains `name`, `root` (its main checkout), and `worktrees` with `path` and `branch` for each entry.
+An empty branch means a detached HEAD.
+An empty inventory succeeds with `projects: []`.
+If WT cannot read a project, it reports the problem on stderr and exits 1. Any list it prints in that case is partial.
+The existing `wt list --json` format is unchanged.
 
 `clean TASK` verifies and removes one task.
 `clean` checks all managed tasks, removes eligible ones, and reports why others remain.

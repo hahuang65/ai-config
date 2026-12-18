@@ -9,6 +9,7 @@ pub struct Arguments {
     pub local: bool,
     pub check: bool,
     pub all: bool,
+    pub global: bool,
 }
 
 pub enum Parse {
@@ -31,7 +32,7 @@ pub fn usage(command: &str) -> String {
         "new" => "new [-h] [--json] [--base BASE] [--local] task",
         "enter" => "enter [-h] [--json] task",
         "leave" => "leave [-h] [--json]",
-        "list" => "list [-h] [--json] [--all]",
+        "list" => "list [-h] [--json] [--all] [--global]",
         "clean" => "clean [-h] [--json] [--check] [task]",
         "abandon" => "abandon [-h] [--json] task",
         _ => "[-h] {new,enter,leave,list,clean,abandon} ...",
@@ -65,6 +66,7 @@ pub fn parse(values: Vec<String>) -> Parse {
         local: false,
         check: false,
         all: false,
+        global: false,
     };
     if let Some(exit) = command_arguments(&mut args, &mut pending, &mut unknown) {
         return exit;
@@ -171,7 +173,7 @@ fn option(
         .map_or((value, None), |(name, value)| (name, Some(value)));
     let known = name == "--json"
         || (args.command == "new" && matches!(name, "--base" | "--local"))
-        || (args.command == "list" && name == "--all")
+        || (args.command == "list" && matches!(name, "--all" | "--global"))
         || (args.command == "clean" && name == "--check");
     if !known {
         unknown.push(value.into());
@@ -201,6 +203,7 @@ fn option(
         "--local" => args.local = true,
         "--check" => args.check = true,
         "--all" => args.all = true,
+        "--global" => args.global = true,
         _ => unreachable!(),
     }
     None
@@ -283,7 +286,7 @@ pub fn help(command: &str) -> String {
             "\nPrint this repository's primary checkout path without removing anything.\n\noptions:\n  -h, --help  show this help message and exit\n  --json      Emit protocol version 1 JSON; diagnostics stay on stderr\n"
         }
         "list" => {
-            "\noptions:\n  -h, --help  show this help message and exit\n  --json      Emit protocol version 1 JSON; diagnostics stay on stderr\n  --all       Show every worktree instead of the first 50\n"
+            "\noptions:\n  -h, --help  show this help message and exit\n  --json      Emit protocol version 1 JSON; diagnostics stay on stderr\n  --all       Show every worktree instead of the first 50\n  --global    List all registered worktrees under WT_ROOT, grouped by project\n"
         }
         "clean" => {
             "\npositional arguments:\n  task\n\noptions:\n  -h, --help  show this help message and exit\n  --json      Emit protocol version 1 JSON; diagnostics stay on stderr\n  --check     Check safety without removing anything\n"

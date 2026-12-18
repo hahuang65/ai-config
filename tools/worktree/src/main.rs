@@ -5,6 +5,7 @@ mod cli;
 mod completion;
 mod git;
 mod github;
+mod global_list;
 mod lifecycle;
 mod local_links;
 mod process;

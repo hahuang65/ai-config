@@ -24,7 +24,11 @@ def current_rust_help(output):
         "    leave               Print this repository's primary checkout path\n"
         "    list                List this project's worktrees without network access").replace(
         "(choose from 'new', 'enter', 'list', 'clean')",
-        "(choose from 'new', 'enter', 'leave', 'list', 'clean', 'abandon')")
+        "(choose from 'new', 'enter', 'leave', 'list', 'clean', 'abandon')").replace(
+        "list [-h] [--json] [--all]", "list [-h] [--json] [--all] [--global]").replace(
+        "  --all       Show every worktree instead of the first 50\n",
+        "  --all       Show every worktree instead of the first 50\n"
+        "  --global    List all registered worktrees under WT_ROOT, grouped by project\n")
 
 
 class RustFixture(test_remote.GitFixture):

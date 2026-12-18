@@ -144,7 +144,7 @@ fn options(command: &str) -> &'static [&'static str] {
     match command {
         "new" => &["-h", "--help", "--json", "--base", "--local"],
         "enter" | "leave" | "abandon" => &["-h", "--help", "--json"],
-        "list" => &["-h", "--help", "--json", "--all"],
+        "list" => &["-h", "--help", "--json", "--all", "--global"],
         "clean" => &["-h", "--help", "--json", "--check"],
         "completions" | "shell-init" => &["-h", "--help"],
         _ => &[],

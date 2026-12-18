@@ -196,6 +196,7 @@ fn spawn(cwd: &Path, arguments: &[&str], stdin: Stdio, stderr: Stdio) -> Result<
         .args(arguments[1..].iter().map(|value| text::os(value)))
         .current_dir(cwd)
         .env_remove("GIT_DIR")
+        .env_remove("GIT_COMMON_DIR")
         .env_remove("GIT_WORK_TREE")
         .env_remove("GIT_INDEX_FILE")
         .env("GIT_TERMINAL_PROMPT", "0")

@@ -2,7 +2,7 @@
 use crate::{
     Error, Result,
     args::{self, Parse},
-    git, lifecycle, process,
+    git, global_list, lifecycle, process,
     repository::Repository,
     text,
 };
@@ -22,8 +22,12 @@ pub fn main() -> Result<i32> {
         Parse::Exit(code) => return Ok(code),
     };
     process::install_interrupt_handler()?;
-    let repo = Repository::new(&std::env::current_dir()?)?;
-    let result = execute(&repo, &args)?;
+    let cwd = std::env::current_dir()?;
+    let (result, incomplete) = if args.global {
+        global_list::list(&cwd)?
+    } else {
+        (execute(&Repository::new(&cwd)?, &args)?, false)
+    };
     let output = if args.json {
         format!("{}\n", ascii_json(&result)?)
     } else {
@@ -31,7 +35,8 @@ pub fn main() -> Result<i32> {
     };
     std::io::stdout().write_all(&text::encode(&output))?;
     Ok(i32::from(
-        result["cleanupIncomplete"] == true
+        incomplete
+            || result["cleanupIncomplete"] == true
             || result["results"].as_array().is_some_and(|items| {
                 items
                     .iter()
@@ -100,6 +105,7 @@ pub fn render(result: &Value) -> String {
     match text(result, "command") {
         "new" | "enter" => format!("{}\n", text(&result["worktree"], "path")),
         "leave" => format!("{}\n", text(&result["project"], "root")),
+        "list" if result["scope"] == "global" => global_list::render(result),
         "list" => render_list(result),
         _ if result.get("results").is_some() => render_batch(result),
         _ => render_clean(result),
