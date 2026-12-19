@@ -146,6 +146,8 @@ Restricted-reviewer offline settings and synthetic-provider boundaries remain un
   `feedback*.rs` cover durable jobs, exact origin routing, receipt validation, attempt fencing, native listener notification, and active lease renewal.
   Native Pi and Claude feedback fixtures prove idle delivery, busy sequencing, browser replies, Markdown-safe completion, and orphaned-claim recovery with synthetic providers.
   Pi runs its receipt-to-reply scenario for both successful shell calls and calls that fail after opening the review.
+  Both adapters also run a filtered `open` whose output lost its receipt: the agent is told, reopens unfiltered, and Pi then answers feedback saved before attachment.
+  The Claude case checks the notice and the later attachment, not delivery of feedback saved before attachment.
   Claude adapter cases copy only the public hook, client, manifest, and CLI into each disposable home; the sandbox still denies the live home and installed source.
   A fixture regression verifies independent file copies and relative helper discovery, while native worktree probes keep literal executable paths and explicit task directories.
   Evaluation's `feedback_response.rs` covers restricted standalone responses, cancellation, no idle model call, retained discussion context, and CLI launch-mode selection.

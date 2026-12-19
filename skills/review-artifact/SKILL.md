@@ -34,6 +34,10 @@ For change reports, use the finding-review mode below and the owned `revise` com
 Address all submitted comments; ask about incompatible requests instead of choosing silently.
 Open the review once and return control instead of waiting for human feedback in a foreground tool call.
 The native adapter attaches the opaque open receipt to this conversation and workspace.
+Run `open` as its own command and leave its output unfiltered: no pipe, filter, redirection, or output-trimming wrapper.
+The adapter reads the receipt from that output.
+Without the receipt, saved feedback and decisions do not reach this conversation.
+If the adapter reports a missing receipt, run `open` again unfiltered, with `--no-browser` when the browser already shows the review.
 Do not use `wait`, repeated model/tool polling, a background shell, or another editing agent as the feedback loop.
 The review stays open while the agent handles other prompts.
 Returning control does not approve the document or advance a dependent workflow.

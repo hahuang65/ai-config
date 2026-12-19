@@ -47,6 +47,9 @@ enum Operation {
     /// Render a diagram to SVG on stdout with bundled Pele 1.8.0; never opens a review.
     RenderDiagram(diagrams::Arguments),
     /// Start or reconnect to a tracked server; start a new review if closed.
+    ///
+    /// Without --standalone, prints a one-time attachment receipt. Agent adapters read it from
+    /// this command's unfiltered output, so run it without a pipe, filter, or redirection.
     Open {
         file: PathBuf,
         /// Start the server without launching a browser. Never prints the capability.

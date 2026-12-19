@@ -1,7 +1,7 @@
 import type { ContextEvent, ExtensionAPI, ExtensionContext, ToolResultEvent, TurnEndEvent } from "@earendil-works/pi-coding-agent";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { ReviewFeedbackClient, feedbackMessage, openReceipt, originArguments,
+import { MISSING_RECEIPT, ReviewFeedbackClient, feedbackMessage, openReceipt, opensReview, originArguments,
   type FeedbackJob, type Notification, type ReviewOrigin } from "../review-feedback-client.ts";
 
 const MESSAGE_TYPE = "review-feedback";
@@ -48,7 +48,8 @@ class FeedbackSession {
     if (event.toolName !== "bash" || !this.origin) return;
     // A later shell command can fail after open has issued a valid receipt.
     const receipt = openReceipt(event.content.filter(part => part.type === "text").map(part => part.text).join("\n"));
-    if (!receipt) return;
+    // A filtered open would otherwise leave later feedback undelivered without any sign.
+    if (!receipt) return opensReview(event.input.command) ? { content: [...event.content, { type: "text" as const, text: MISSING_RECEIPT }] } : undefined;
     try {
       await this.client.attach(receipt, this.origin);
       this.paused = false;

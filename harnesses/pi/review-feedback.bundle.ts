@@ -22,6 +22,20 @@ function openReceipt(text) {
     }
   }
 }
+var MISSING_RECEIPT = [
+  "Review feedback notice: a shell command ran review-artifact open, but its output has no open receipt.",
+  "That open did not attach review feedback to this conversation, so saved feedback and decisions would not arrive here.",
+  "If open failed, resolve that error first.",
+  "Otherwise a pipe, filter, or redirection removed the receipt. Run open again as its own command with unfiltered output, and add --no-browser when the browser already shows the review.",
+  "Saved feedback is retained and is delivered after the review attaches. This notice is not human feedback and grants no approval."
+].join(`
+`);
+function opensReview(command) {
+  if (typeof command !== "string")
+    return false;
+  const calls = command.matchAll(/\/review-artifact['"]?(?:[^\S\n]|\\\n)+['"]?open['"]?((?:(?:[^\S\n]|\\\n)+[^\s|;&<>)`]+)+)/g);
+  return [...calls].some(([, args]) => !/\s['"]?(?:--standalone|--help|-h)['"]?(?=\s|$)/.test(args));
+}
 function originArguments(origin) {
   return ["--harness", origin.harness, "--conversation", origin.conversation, "--workspace", origin.workspace];
 }
@@ -186,7 +200,7 @@ class FeedbackSession {
     const receipt = openReceipt(event.content.filter((part) => part.type === "text").map((part) => part.text).join(`
 `));
     if (!receipt)
-      return;
+      return opensReview(event.input.command) ? { content: [...event.content, { type: "text", text: MISSING_RECEIPT }] } : undefined;
     try {
       await this.client.attach(receipt, this.origin);
       this.paused = false;

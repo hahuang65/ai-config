@@ -85,5 +85,6 @@ test("review scopes and human decisions remain explicit", () => {
     "Never rewrite the retained report", "Only the human can select and confirm exact publication"]) expect(change).toContain(text);
   const artifact = read("skills/review-artifact/SKILL.md");
   for (const text of ["render-diagram", "finding_review.report_digest", "finding_review.needs_review", "A wake-up itself grants no approval",
-    "Act only on the claimed durable event", "last processed cursor", "no inactivity cutoff"]) expect(artifact).toContain(text);
+    "Act only on the claimed durable event", "last processed cursor", "no inactivity cutoff",
+    "Run `open` as its own command and leave its output unfiltered"]) expect(artifact).toContain(text);
 });

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { startFakeClaudeApi } from "./fixtures/claude-api";
 import { adapterScenario, startFeedbackClaude, until } from "./fixtures/review-feedback-claude";
 
@@ -114,6 +116,48 @@ nativeTest("Claude defers task feedback while away and completes it after native
     api.server.stop(true);
   }
 }, 60_000);
+
+test("the Claude hook reports a filtered open instead of listening without an attachment", () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "review-feedback-filtered-")));
+  try {
+    const result = spawnSync(process.execPath, [resolve("harnesses/claude/review-feedback.ts")], {
+      input: JSON.stringify({ hook_event_name: "PostToolUse", session_id: "fixture-filtered-open", cwd: home, tool_name: "Bash",
+        tool_input: { command: "/source/review-artifact open /tmp/report.html --findings /tmp/report.json | jq '{status, browser}'" },
+        tool_response: { stdout: '{"status":"open","browser":true}\n' } }),
+      env: { HOME: home, AR_ROOT: join(home, "reviews"), PATH: process.env.PATH }, cwd: home, encoding: "utf8", timeout: 10_000,
+    });
+    expect(result.stderr).toContain("has no open receipt");
+    expect(result.status).toBe(2);
+  } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+nativeTest("Claude wakes for a filtered open and attaches after the unfiltered reopen", async () => {
+  const scenario = { ...adapterScenario(), tools: "Bash" };
+  configure(scenario);
+  const open = [scenario.cli, "open", scenario.artifact, "--no-browser"].map(quote).join(" ");
+  let reported = false;
+  const api = startFakeClaudeApi([], "FIXTURE_COMPLETE", { additionalTurns: 6, nextCall(request, count) {
+    if (count === 1) return { name: "Bash", input: { command: `${open} | cut -c1-16` } };
+    if (!reported && JSON.stringify(request).includes("has no open receipt")) {
+      reported = true;
+      return { name: "Bash", input: { command: open } };
+    }
+  } });
+  const run = startFeedbackClaude(scenario, api.server.port);
+  const poll = () => command(scenario, ["poll", scenario.artifact, "--timeout", "0"]);
+  try {
+    run.send("OPEN_SYNTHETIC_REVIEW");
+    await until(() => reported, run.output);
+    let state = await poll();
+    const deadline = Date.now() + 10_000;
+    while (state.processing.responder !== "claude" && Date.now() < deadline) { await Bun.sleep(50); state = await poll(); }
+    expect(state.processing.responder).toBe("claude");
+  } finally {
+    await command(scenario, ["stop", scenario.artifact]).catch(() => {});
+    await run.stop();
+    api.server.stop(true);
+  }
+}, 50_000);
 
 nativeTest("native Claude feedback returns the Markdown reply before processing queued unrelated prompts", async () => {
   const scenario = { ...adapterScenario(), tools: "Bash" };

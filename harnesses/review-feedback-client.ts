@@ -22,6 +22,23 @@ export function openReceipt(text: string): OpenReceipt | undefined {
   }
 }
 
+export const MISSING_RECEIPT = [
+  "Review feedback notice: a shell command ran review-artifact open, but its output has no open receipt.",
+  "That open did not attach review feedback to this conversation, so saved feedback and decisions would not arrive here.",
+  "If open failed, resolve that error first.",
+  "Otherwise a pipe, filter, or redirection removed the receipt. Run open again as its own command with unfiltered output, and add --no-browser when the browser already shows the review.",
+  "Saved feedback is retained and is delivered after the review attaches. This notice is not human feedback and grants no approval.",
+].join("\n");
+
+/** True when a shell command runs `open` for an agent conversation, which must print a receipt. */
+export function opensReview(command: unknown): boolean {
+  if (typeof command !== "string") return false;
+  // The helper has no PATH alias, so a real invocation names it by path. Each call's own arguments decide:
+  // they end at a shell operator, a closing substitution, or a newline that no backslash continues.
+  const calls = command.matchAll(/\/review-artifact['"]?(?:[^\S\n]|\\\n)+['"]?open['"]?((?:(?:[^\S\n]|\\\n)+[^\s|;&<>)`]+)+)/g);
+  return [...calls].some(([, args]) => !/\s['"]?(?:--standalone|--help|-h)['"]?(?=\s|$)/.test(args));
+}
+
 export function originArguments(origin: ReviewOrigin): string[] {
   return ["--harness", origin.harness, "--conversation", origin.conversation, "--workspace", origin.workspace];
 }

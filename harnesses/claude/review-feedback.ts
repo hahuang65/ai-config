@@ -1,8 +1,9 @@
 import { isAbsolute } from "node:path";
-import { ReviewFeedbackClient, openReceipt, originArguments, type Delivery, type FeedbackLease, type ReviewOrigin } from "../review-feedback-client.ts";
+import { MISSING_RECEIPT, ReviewFeedbackClient, openReceipt, opensReview, originArguments,
+  type Delivery, type FeedbackLease, type ReviewOrigin } from "../review-feedback-client.ts";
 
 type Hook = { hook_event_name: string; session_id: string; cwd: string; agent_id?: string; tool_name?: string;
-  tool_response?: { stdout?: string; interrupted?: boolean }; last_assistant_message?: string };
+  tool_input?: { command?: unknown }; tool_response?: { stdout?: string; interrupted?: boolean }; last_assistant_message?: string };
 type Active = { artifact: string; lease: FeedbackLease };
 const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
@@ -22,6 +23,12 @@ async function prepare(client: ReviewFeedbackClient, origin: ReviewOrigin, event
   if (event.hook_event_name === "PostToolUse" && event.tool_name === "Bash" && typeof event.tool_response?.stdout === "string") {
     const receipt = openReceipt(event.tool_response.stdout);
     if (receipt) await client.attach(receipt, origin);
+    else if (opensReview(event.tool_input?.command)) {
+      // Wake the model now: a filtered open would otherwise leave later feedback undelivered without any sign.
+      console.error(MISSING_RECEIPT);
+      process.exitCode = 2;
+      return false;
+    }
   }
   return ["SessionStart", "PostToolUse", "Stop"].includes(event.hook_event_name);
 }

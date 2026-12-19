@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { openReceipt } from "../harnesses/review-feedback-client";
+import { openReceipt, opensReview } from "../harnesses/review-feedback-client";
 import { fixture, execute, changeBinary, modelServer, configureModel, repository, calls, answer } from "./fixtures/reviewer.mjs";
 
 const cli = resolve("tools/artifact-review/target/release/review-artifact");
@@ -19,6 +19,26 @@ test("receipt scanning keeps ticket, artifact and protocol validation", () => {
 
 test("receipt scanning retains its UTF-8 byte bound", () => {
   expect(openReceipt(`${line(receipt)}\n${"é".repeat(256 * 1024)}`)).toBeUndefined();
+});
+
+test("an open whose output lost its receipt is recognized, unlike mentions, help, and standalone reviews", () => {
+  const helper = "/source/tools/artifact-review/target/release/review-artifact";
+  for (const command of [`${helper} open /tmp/report.html --findings /tmp/report.json | jq '{status, browser}'`,
+    `cd /tmp/task && '${helper}' 'open' '/tmp/report.html' '--no-browser' > /dev/null`,
+    `${helper} open --no-browser /tmp/report.html | jq .status`,
+    `${helper} open --findings /tmp/report.json /tmp/report.html | grep -h status`,
+    `RESULT=$(${helper} open /tmp/report.html --no-browser)\ndu -h /tmp/report.html`,
+    `${helper} open /tmp/report.html \\\n  --no-browser | jq .status`,
+    `${helper} open --help | head -30; ${helper} open /tmp/report.html --findings /tmp/report.json | jq .status`]) {
+    expect(opensReview(command)).toBe(true);
+  }
+  for (const command of [`${helper} open --help`, `${helper} open -h`, `${helper} poll /tmp/report.html --timeout 0`,
+    `${helper} open /tmp/report.html --findings /tmp/report.json --standalone | jq .status`,
+    `RESULT=$(${helper} open /tmp/report.html --findings /tmp/report.json \\\n  --standalone)`,
+    `${helper} open --help && ${helper} open /tmp/report.html --findings /tmp/report.json --standalone`,
+    `rg "review-artifact open" docs`, "open /tmp/review-artifact/report.html", undefined]) {
+    expect(opensReview(command)).toBe(false);
+  }
 });
 
 function opener(root: string, evaluation: string) {

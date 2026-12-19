@@ -77,6 +77,9 @@ See [diagram authoring](diagrams.md) for examples, layout options, input/output 
 
 An `open` result includes an opaque five-minute attachment receipt, not the browser capability.
 Pi and Claude adapters consume it and bind the artifact to the actual originating conversation and canonical workspace.
+They read it from the unfiltered output of the shell call, so a pipe, filter, or redirection on `open` prevents attachment.
+Both adapters then tell the agent that the open did not attach: Pi appends a notice to the tool result, and Claude wakes the conversation.
+They recognize only a direct invocation of the helper by path with arguments, not `--standalone` reviews, help requests, or an indirect wrapper.
 A receipt cannot redirect an already attached review to another conversation.
 The review's private SQLite history queues feedback and decisions transactionally.
 The shared private routing index permits up to 50 artifacts per origin.
